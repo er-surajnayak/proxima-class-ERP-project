@@ -1,0 +1,24 @@
+{
+  "name": "proxima-class-erp-project",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/er-surajnayak/proxima-class-ERP-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/er-surajnayak/proxima-class-ERP-project/issues"
+  },
+  "homepage": "https://github.com/er-surajnayak/proxima-class-ERP-project#readme",
+  "devDependencies": {
+    "vercel": "^69.2.0"
+  }
+}
