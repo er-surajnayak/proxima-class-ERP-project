@@ -9,6 +9,19 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     supabase_url: str = ""
     supabase_key: str = ""
+    max_upload_size_mb: int = 10
+    allowed_material_extensions: tuple[str, ...] = (
+        ".pdf",
+        ".ppt",
+        ".pptx",
+        ".doc",
+        ".docx",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",
