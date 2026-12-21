@@ -6,9 +6,18 @@ from app.core.config import settings
 
 app = FastAPI(title=settings.app_name)
 
+allowed_origins = list(
+    {
+        settings.frontend_url,
+        "http://localhost:3000",
+        "https://proxima-erp.vercel.app",
+    }
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url],
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

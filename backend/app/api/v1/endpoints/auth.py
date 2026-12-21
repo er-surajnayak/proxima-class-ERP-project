@@ -122,3 +122,74 @@ async def unified_login(payload: UnifiedLoginRequest) -> UnifiedLoginResponse:
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid email/ID or password",
     )
+
+
+class SignupRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, description="User full name")
+    email: str = Field(..., min_length=3, description="User email address")
+    password: str = Field(..., min_length=6, description="Account password")
+    role: str = Field(..., description="One of: teacher, student, parent")
+
+
+class SignupResponse(BaseModel):
+    access_token: str | None = None
+    token_type: str = "bearer"
+    role: str
+    redirect_to: str
+    message: str
+
+
+@router.post("/signup", response_model=SignupResponse)
+async def unified_signup(payload: SignupRequest) -> SignupResponse:
+    """Create a new teacher, student, or parent account in Supabase Auth."""
+    role = payload.role.strip().lower()
+    if role not in _ROLE_REDIRECTS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Role must be one of: teacher, student, parent",
+        )
+
+    if not settings.supabase_url or not settings.supabase_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase is not configured on the server",
+        )
+
+    try:
+        supabase = get_supabase_client()
+        auth_res = supabase.auth.sign_up(
+            {
+                "email": payload.email.strip().lower(),
+                "password": payload.password,
+                "options": {
+                    "data": {
+                        "full_name": payload.full_name.strip(),
+                        "role": role,
+                    }
+                },
+            }
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc) or "Could not create account",
+        ) from exc
+
+    if not auth_res.user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Could not create account. Please try again.",
+        )
+
+    access_token = auth_res.session.access_token if auth_res.session else None
+    message = (
+        "Account created successfully."
+        if access_token
+        else "Account created! Please check your email to confirm your account, then sign in."
+    )
+    return SignupResponse(
+        access_token=access_token,
+        role=role,
+        redirect_to=_ROLE_REDIRECTS[role],
+        message=message,
+    )
