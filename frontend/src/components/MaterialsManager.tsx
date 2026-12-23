@@ -125,9 +125,10 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
   const [className, setClassName] = useState(CLASSES[2]);
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [chapter, setChapter] = useState("");
-  const [materialDate, setMaterialDate] = useState(
-    () => new Date().toISOString().split("T")[0]
-  );
+  const [materialDate, setMaterialDate] = useState("");
+  useEffect(() => {
+    setMaterialDate(new Date().toISOString().split("T")[0]);
+  }, []);
   const [isPublished, setIsPublished] = useState(true);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
