@@ -17,7 +17,7 @@ import {
   Theme,
   Tile,
 } from "@carbon/react";
-import { Login, UserFollow } from "@carbon/icons-react";
+import { Email, Login, UserFollow } from "@carbon/icons-react";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -42,7 +42,7 @@ function storeRoleToken(role: string, token: string, rememberMe: boolean) {
 
 export default function UnifiedLoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
 
   // Sign-in state
   const [email, setEmail] = useState("");
@@ -54,6 +54,9 @@ export default function UnifiedLoginPage() {
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [role, setRole] = useState("student");
+
+  // Forgot password state
+  const [resetEmail, setResetEmail] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +134,39 @@ export default function UnifiedLoginPage() {
     }
   }
 
+  async function handleForgotPassword(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setLoading(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resetEmail.trim() }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || "Could not send reset email");
+      }
+
+      setSuccess(
+        data.message ||
+          "If an account exists for that email, a password reset link has been sent."
+      );
+      setMode("signin");
+      setEmail(resetEmail.trim());
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not send reset email"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <Theme theme="g10">
       <main
@@ -176,7 +212,9 @@ export default function UnifiedLoginPage() {
                 >
                   {mode === "signin"
                     ? "Sign in to your portal"
-                    : "Create your account"}
+                    : mode === "signup"
+                    ? "Create your account"
+                    : "Reset your password"}
                 </h1>
                 <p
                   style={{
@@ -188,28 +226,32 @@ export default function UnifiedLoginPage() {
                 >
                   {mode === "signin"
                     ? "Teachers, students, and parents sign in here to access their respective dashboards."
-                    : "Sign up with your email and select your role."}
+                    : mode === "signup"
+                    ? "Sign up with your email and select your role."
+                    : "Enter your registered email and we will send you a password reset link."}
                 </p>
               </div>
 
-              <Tabs
-                selectedIndex={mode === "signin" ? 0 : 1}
-                onChange={({ selectedIndex }) => {
-                  setError(null);
-                  setSuccess(null);
-                  setMode(selectedIndex === 0 ? "signin" : "signup");
-                }}
-              >
-                <TabList aria-label="Authentication mode">
-                  <Tab>Sign in</Tab>
-                  <Tab>Sign up</Tab>
-                </TabList>
-              </Tabs>
+              {mode !== "forgot" && (
+                <Tabs
+                  selectedIndex={mode === "signin" ? 0 : 1}
+                  onChange={({ selectedIndex }) => {
+                    setError(null);
+                    setSuccess(null);
+                    setMode(selectedIndex === 0 ? "signin" : "signup");
+                  }}
+                >
+                  <TabList aria-label="Authentication mode">
+                    <Tab>Sign in</Tab>
+                    <Tab>Sign up</Tab>
+                  </TabList>
+                </Tabs>
+              )}
 
               {error && (
                 <InlineNotification
                   kind="error"
-                  title="Authentication failed"
+                  title="Error"
                   subtitle={error}
                   onCloseButtonClick={() => setError(null)}
                   lowContrast
@@ -248,12 +290,39 @@ export default function UnifiedLoginPage() {
                       required
                     />
 
-                    <Checkbox
-                      id="remember-me"
-                      labelText="Keep me signed in"
-                      checked={rememberMe}
-                      onChange={(_, { checked }) => setRememberMe(checked)}
-                    />
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Checkbox
+                        id="remember-me"
+                        labelText="Keep me signed in"
+                        checked={rememberMe}
+                        onChange={(_, { checked }) => setRememberMe(checked)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setSuccess(null);
+                          setResetEmail(email);
+                          setMode("forgot");
+                        }}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "#0f62fe",
+                          fontSize: "0.875rem",
+                          cursor: "pointer",
+                          padding: 0,
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
 
                     <Button
                       type="submit"
@@ -265,7 +334,7 @@ export default function UnifiedLoginPage() {
                     </Button>
                   </Stack>
                 </form>
-              ) : (
+              ) : mode === "signup" ? (
                 <form onSubmit={handleSignUp}>
                   <Stack gap={5}>
                     <TextInput
@@ -316,6 +385,42 @@ export default function UnifiedLoginPage() {
                       style={{ width: "100%", maxWidth: "100%" }}
                     >
                       {loading ? "Creating account..." : "Create account"}
+                    </Button>
+                  </Stack>
+                </form>
+              ) : (
+                <form onSubmit={handleForgotPassword}>
+                  <Stack gap={5}>
+                    <TextInput
+                      id="reset-email"
+                      labelText="Registered email address"
+                      placeholder="name@proximaclass.edu"
+                      type="email"
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      required
+                    />
+
+                    <Button
+                      type="submit"
+                      renderIcon={Email}
+                      disabled={loading}
+                      style={{ width: "100%", maxWidth: "100%" }}
+                    >
+                      {loading ? "Sending reset link..." : "Send reset link"}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      kind="ghost"
+                      onClick={() => {
+                        setError(null);
+                        setSuccess(null);
+                        setMode("signin");
+                      }}
+                      style={{ width: "100%", maxWidth: "100%" }}
+                    >
+                      Back to Sign in
                     </Button>
                   </Stack>
                 </form>

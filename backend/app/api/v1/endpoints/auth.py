@@ -193,3 +193,38 @@ async def unified_signup(payload: SignupRequest) -> SignupResponse:
         redirect_to=_ROLE_REDIRECTS[role],
         message=message,
     )
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=3, description="Registered email address")
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+async def forgot_password(payload: ForgotPasswordRequest) -> ForgotPasswordResponse:
+    """Send a password reset email via Supabase Auth."""
+    if not settings.supabase_url or not settings.supabase_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase is not configured on the server",
+        )
+
+    redirect_url = settings.frontend_url or "https://proxima-erp.vercel.app"
+    try:
+        supabase = get_supabase_client()
+        supabase.auth.reset_password_for_email(
+            payload.email.strip().lower(),
+            {"redirect_to": redirect_url},
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc) or "Could not send password reset email",
+        ) from exc
+
+    return ForgotPasswordResponse(
+        message="If an account exists for that email, a password reset link has been sent."
+    )
