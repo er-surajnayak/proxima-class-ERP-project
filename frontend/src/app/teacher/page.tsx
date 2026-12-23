@@ -262,71 +262,38 @@ export default function TeacherPortalPage() {
 
   if (!token || !dashboard) {
     return (
-      <div style={{ minHeight: "100vh", background: "#f4f4f4" }}>
-        <Header aria-label="Proxima Class ERP">
-          <HeaderName href="/" prefix="Proxima">
-            Class ERP · Teacher Portal
-          </HeaderName>
-        </Header>
-
-        <Grid style={{ paddingTop: "5rem", maxWidth: "34rem" }}>
-          <Column lg={16} md={8} sm={4}>
-            <Tile style={{ padding: "2rem" }}>
-              <h2 style={{ marginBottom: "0.5rem" }}>Teacher Sign In</h2>
-              <p style={{ marginBottom: "1.5rem", color: "#525252" }}>
-                Sign in with your faculty credentials to access your classes,
-                students, and dashboard.
-              </p>
-
-              {authError && (
-                <InlineNotification
-                  kind="error"
-                  title="Authentication Error"
-                  subtitle={authError}
-                  lowContrast
-                  style={{ marginBottom: "1rem" }}
-                />
-              )}
-
-              <Form onSubmit={handleLogin}>
-                <div style={{ display: "grid", gap: "1rem" }}>
-                  <TextInput
-                    id="teacher-email"
-                    labelText="Email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                  <PasswordInput
-                    id="teacher-password"
-                    labelText="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  <Button type="submit" disabled={loading}>
-                    {loading ? "Signing in..." : "Sign In"}
-                  </Button>
-                </div>
-              </Form>
-
-              <div
-                style={{
-                  marginTop: "1.5rem",
-                  paddingTop: "1rem",
-                  borderTop: "1px solid #e0e0e0",
-                  fontSize: "0.875rem",
-                  color: "#525252",
-                }}
-              >
-                <strong>Demo accounts:</strong>
-                <div>zayed@proximaclass.edu / Teacher@123</div>
-                <div>ananya@proximaclass.edu / Teacher@123</div>
-              </div>
-            </Tile>
-          </Column>
-        </Grid>
+      <div
+        style={{
+          minHeight: "100vh",
+          background: "#f4f4f4",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "2rem",
+        }}
+      >
+        <Tile style={{ padding: "2rem", maxWidth: "28rem", width: "100%" }}>
+          <h2 style={{ marginBottom: "0.5rem" }}>
+            {loading ? "Loading your Teacher Dashboard..." : "Please sign in"}
+          </h2>
+          <p style={{ marginBottom: "1.5rem", color: "#525252" }}>
+            {loading
+              ? "Verifying your session with Proxima Class ERP."
+              : "Use the unified Sign in / Sign up page to access your Teacher Portal."}
+          </p>
+          {authError && (
+            <InlineNotification
+              kind="error"
+              title="Session Error"
+              subtitle={authError}
+              lowContrast
+              style={{ marginBottom: "1rem" }}
+            />
+          )}
+          <Button href="/" kind="primary">
+            Go to Sign in
+          </Button>
+        </Tile>
       </div>
     );
   }
