@@ -21,7 +21,9 @@ from app.schemas.student import (
     StudentDashboardResponse,
     StudentKPIs,
     StudentLoginResponse,
+    StudentOnboardingRequest,
     StudentProfile,
+    StudentRegisterRequest,
     TimetableSlot,
 )
 
@@ -94,6 +96,12 @@ def _build_seed_records() -> dict[str, _StudentRecord]:
         total_credits=160,
         academic_standing="Dean's Academic Merit",
         avatar_initials="SR",
+        phone="+91 98450 41209",
+        guardian_name="Raghavendra Rao",
+        guardian_email="raghavendra.r@parent.proximaclass.edu",
+        guardian_phone="+91 98450 11002",
+        photo_data_url=None,
+        last_login="2026-12-23 09:42 UTC",
     )
 
     siddarth_record = _StudentRecord(
@@ -339,6 +347,12 @@ def _build_seed_records() -> dict[str, _StudentRecord]:
         total_credits=160,
         academic_standing="Honors Track",
         avatar_initials="AK",
+        phone="+91 98801 77420",
+        guardian_name="Suresh Kulkarni",
+        guardian_email="suresh.k@parent.proximaclass.edu",
+        guardian_phone="+91 98801 33015",
+        photo_data_url=None,
+        last_login="2026-12-22 18:15 UTC",
     )
 
     ananya_record = _StudentRecord(
@@ -515,6 +529,12 @@ class StudentPortalService:
             total_credits=int(metadata.get("total_credits") or 160),
             academic_standing=str(metadata.get("academic_standing") or "Good Standing"),
             avatar_initials=initials,
+            phone=str(metadata.get("phone") or "+91 90000 00000"),
+            guardian_name=str(metadata.get("guardian_name") or "Parent / Guardian"),
+            guardian_email=str(metadata.get("guardian_email") or "guardian@parent.proximaclass.edu"),
+            guardian_phone=str(metadata.get("guardian_phone") or "+91 90000 00001"),
+            photo_data_url=None,
+            last_login=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         )
         template = next(iter(self._records.values()))
         self._records[profile.id] = _StudentRecord(
@@ -559,6 +579,9 @@ class StudentPortalService:
                 detail="Invalid student ID/email or password.",
             )
 
+        record.profile = record.profile.model_copy(
+            update={"last_login": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")}
+        )
         token, ttl = self._issue_token(
             record.profile.id,
             record.profile.student_code,
@@ -704,6 +727,180 @@ class StudentPortalService:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Assignment not found.",
         )
+
+    def update_profile(
+        self,
+        student_id: str,
+        phone: str | None = None,
+        photo_data_url: str | None = None,
+        clear_photo: bool = False,
+    ) -> StudentProfile:
+        """Update student-editable profile fields (phone and profile photo)."""
+        record = self._records.get(student_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student record not found.",
+            )
+
+        updates: dict[str, Any] = {}
+        if phone is not None:
+            cleaned_phone = phone.strip()
+            if len(cleaned_phone) < 7:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Phone number must be at least 7 characters.",
+                )
+            updates["phone"] = cleaned_phone
+
+        if clear_photo:
+            updates["photo_data_url"] = None
+        elif photo_data_url is not None:
+            if photo_data_url != "" and not photo_data_url.startswith("data:image/"):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Profile photo must be a valid image data URL.",
+                )
+            updates["photo_data_url"] = photo_data_url or None
+
+        if updates:
+            record.profile = record.profile.model_copy(update=updates)
+        return record.profile
+
+    def change_password(
+        self,
+        student_id: str,
+        current_password: str,
+        new_password: str,
+    ) -> None:
+        """Verify current password and update student password hash."""
+        record = self._records.get(student_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student record not found.",
+            )
+        if not record.password_hash:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Password changes for external SSO accounts must be managed via Supabase.",
+            )
+        if not _verify_password(current_password, record.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Current password is incorrect.",
+            )
+        if current_password == new_password:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="New password must be different from your current password.",
+            )
+        salt = f"proxima-{student_id}-{secrets.token_hex(4)}"
+        record.password_hash = _hash_password(new_password, salt)
+
+    def register_student(self, payload: StudentRegisterRequest) -> StudentLoginResponse:
+        """Create a new student account and issue an authenticated session."""
+        email = payload.email.strip().lower()
+        code = payload.student_code.strip().upper()
+        if self._find_local_record(email) is not None or self._find_local_record(code) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email or Student ID already exists.",
+            )
+
+        full_name = payload.full_name.strip()
+        parts = [part[0].upper() for part in full_name.split() if part][:2]
+        initials = "".join(parts) or "ST"
+        student_id = f"stu-{secrets.token_hex(4)}"
+        now_str = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+        photo_url = payload.photo_data_url
+        if photo_url and not photo_url.startswith("data:image/"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Profile photo must be a valid image data URL.",
+            )
+
+        profile = StudentProfile(
+            id=student_id,
+            student_code=code,
+            full_name=full_name,
+            email=email,
+            program=payload.program.strip(),
+            semester=payload.semester,
+            section=payload.section.strip().upper(),
+            batch=payload.batch.strip(),
+            mentor_name="Assigned Faculty Advisor",
+            cgpa=8.50,
+            credits_completed=max(0, (payload.semester - 1) * 20),
+            total_credits=160,
+            academic_standing="Active Enrollment",
+            avatar_initials=initials,
+            phone="+91 00000 00000",
+            guardian_name=payload.guardian_name.strip(),
+            guardian_email=payload.guardian_email.strip().lower(),
+            guardian_phone=payload.guardian_phone.strip(),
+            photo_data_url=photo_url or None,
+            last_login=now_str,
+        )
+
+        template = next(iter(self._records.values()))
+        self._records[student_id] = _StudentRecord(
+            profile=profile,
+            password_hash=_hash_password(payload.password, f"proxima-{student_id}"),
+            timetable=list(template.timetable),
+            attendance=list(template.attendance),
+            assignments=[item.model_copy() for item in template.assignments],
+            grades=list(template.grades),
+            announcements=list(template.announcements),
+        )
+
+        token, ttl = self._issue_token(
+            student_id=student_id,
+            student_code=code,
+            remember_me=True,
+            auth_source="local_dev",
+        )
+        return StudentLoginResponse(
+            access_token=token,
+            expires_in=ttl,
+            auth_source="local_dev",
+            student=profile,
+        )
+
+    def complete_onboarding(
+        self,
+        student_id: str,
+        payload: StudentOnboardingRequest,
+    ) -> StudentProfile:
+        """Save initial student contact, guardian, mentor, and photo right after sign-up."""
+        record = self._records.get(student_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student record not found.",
+            )
+
+        photo_url = payload.photo_data_url
+        if photo_url and not photo_url.startswith("data:image/"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Profile photo must be a valid image data URL.",
+            )
+
+        updates: dict[str, Any] = {
+            "phone": payload.phone.strip(),
+            "guardian_name": payload.guardian_name.strip(),
+            "guardian_phone": payload.guardian_phone.strip(),
+            "mentor_name": payload.mentor_name.strip(),
+        }
+        if payload.guardian_email:
+            updates["guardian_email"] = payload.guardian_email.strip().lower()
+        if photo_url is not None:
+            updates["photo_data_url"] = photo_url or None
+
+        record.profile = record.profile.model_copy(update=updates)
+        return record.profile
 
 
 student_service = StudentPortalService()

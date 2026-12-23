@@ -13,12 +13,52 @@ export interface StudentProfile {
   total_credits: number;
   academic_standing: string;
   avatar_initials: string;
+  phone: string;
+  guardian_name: string;
+  guardian_email: string;
+  guardian_phone: string;
+  photo_data_url: string | null;
+  last_login: string;
+}
+
+export interface StudentProfileUpdateRequest {
+  phone?: string;
+  photo_data_url?: string;
+}
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
 }
 
 export interface StudentLoginRequest {
   identifier: string;
   password: string;
   remember_me: boolean;
+}
+
+export interface StudentRegisterRequest {
+  full_name: string;
+  student_code: string;
+  email: string;
+  password: string;
+  program: string;
+  semester: number;
+  section: string;
+  batch: string;
+  guardian_name: string;
+  guardian_email: string;
+  guardian_phone: string;
+  photo_data_url?: string | null;
+}
+
+export interface StudentOnboardingRequest {
+  phone: string;
+  guardian_name: string;
+  guardian_email?: string;
+  guardian_phone: string;
+  mentor_name: string;
+  photo_data_url?: string | null;
 }
 
 export interface StudentLoginResponse {

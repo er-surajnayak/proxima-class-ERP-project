@@ -52,7 +52,49 @@ class StudentPortalAPITests(unittest.TestCase):
         # /me works with bearer token
         me = self.client.get("/api/v1/students/me", headers=headers)
         self.assertEqual(me.status_code, 200)
-        self.assertEqual(me.json()["email"], "siddarth.r@proximaclass.edu")
+        me_data = me.json()
+        self.assertEqual(me_data["email"], "siddarth.r@proximaclass.edu")
+        self.assertTrue(me_data["guardian_name"])
+        self.assertTrue(me_data["last_login"])
+
+        # Update editable profile fields (phone + photo) while locked fields stay intact
+        profile_patch = self.client.patch(
+            "/api/v1/students/profile",
+            headers=headers,
+            json={
+                "phone": "+91 99001 55443",
+                "photo_data_url": "data:image/png;base64,iVBORw0KGgo=",
+            },
+        )
+        self.assertEqual(profile_patch.status_code, 200)
+        patched = profile_patch.json()
+        self.assertEqual(patched["phone"], "+91 99001 55443")
+        self.assertEqual(patched["photo_data_url"], "data:image/png;base64,iVBORw0KGgo=")
+        self.assertEqual(patched["student_code"], "STU-2026-0412")
+
+        # Change password and verify new password works (then restore original)
+        pw_change = self.client.post(
+            "/api/v1/students/change-password",
+            headers=headers,
+            json={
+                "current_password": "Student@2026",
+                "new_password": "NewStudent@2026",
+            },
+        )
+        self.assertEqual(pw_change.status_code, 200)
+        relogin = self.client.post(
+            "/api/v1/students/login",
+            json={"identifier": "STU-2026-0412", "password": "NewStudent@2026"},
+        )
+        self.assertEqual(relogin.status_code, 200)
+        self.client.post(
+            "/api/v1/students/change-password",
+            headers={"Authorization": f"Bearer {relogin.json()['access_token']}"},
+            json={
+                "current_password": "NewStudent@2026",
+                "new_password": "Student@2026",
+            },
+        )
 
         # /dashboard returns KPIs and academic tables
         dash = self.client.get("/api/v1/students/dashboard", headers=headers)
@@ -78,6 +120,52 @@ class StudentPortalAPITests(unittest.TestCase):
         self.assertEqual(logout.status_code, 200)
         after_logout = self.client.get("/api/v1/students/me", headers=headers)
         self.assertEqual(after_logout.status_code, 401)
+
+    def test_register_and_onboarding_flow(self) -> None:
+        reg = self.client.post(
+            "/api/v1/students/register",
+            json={
+                "full_name": "Rohan Verma",
+                "student_code": "STU-2026-0991",
+                "email": "rohan.v@proximaclass.edu",
+                "password": "RohanPass@2026",
+                "program": "B.Tech AI & Data Science",
+                "semester": 2,
+                "section": "AI-A",
+                "batch": "2025-2029",
+                "guardian_name": "Mahesh Verma",
+                "guardian_email": "mahesh.v@parent.proximaclass.edu",
+                "guardian_phone": "+91 98111 99887",
+                "photo_data_url": None,
+            },
+        )
+        self.assertEqual(reg.status_code, 201)
+        reg_data = reg.json()
+        token = reg_data["access_token"]
+        self.assertEqual(reg_data["student"]["student_code"], "STU-2026-0991")
+        self.assertEqual(
+            reg_data["student"]["guardian_email"],
+            "mahesh.v@parent.proximaclass.edu",
+        )
+        self.assertEqual(reg_data["student"]["guardian_phone"], "+91 98111 99887")
+        self.assertIsNone(reg_data["student"]["photo_data_url"])
+
+        onboarding = self.client.post(
+            "/api/v1/students/onboarding",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "phone": "+91 98111 22334",
+                "guardian_name": "Mahesh Verma",
+                "guardian_email": "mahesh.v@parent.proximaclass.edu",
+                "guardian_phone": "+91 98111 99887",
+                "mentor_name": "Dr. Priya Nair",
+            },
+        )
+        self.assertEqual(onboarding.status_code, 200)
+        profile = onboarding.json()
+        self.assertEqual(profile["phone"], "+91 98111 22334")
+        self.assertEqual(profile["guardian_name"], "Mahesh Verma")
+        self.assertEqual(profile["mentor_name"], "Dr. Priya Nair")
 
 
 if __name__ == "__main__":

@@ -11,7 +11,9 @@ import {
 import type {
   StudentDashboardResponse,
   StudentLoginResponse,
+  StudentProfile,
 } from "@/lib/student/types";
+import { StudentCredentialsSetup } from "./StudentCredentialsSetup";
 import { StudentDashboard } from "./StudentDashboard";
 import { StudentLoginForm } from "./StudentLoginForm";
 
@@ -47,6 +49,8 @@ export function StudentPortalClient() {
   const [dashboard, setDashboard] = useState<StudentDashboardResponse | null>(
     null,
   );
+  const [onboardingStudent, setOnboardingStudent] =
+    useState<StudentProfile | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
 
   const loadDashboard = useCallback(async (activeToken: string) => {
@@ -80,11 +84,29 @@ export function StudentPortalClient() {
   async function handleLoginSuccess(
     session: StudentLoginResponse,
     rememberMe: boolean,
+    isNewRegistration = false,
   ) {
     writeStoredToken(session.access_token, rememberMe);
+    if (isNewRegistration) {
+      setToken(session.access_token);
+      setOnboardingStudent(session.student);
+      return;
+    }
+
     setCheckingSession(true);
     try {
       await loadDashboard(session.access_token);
+    } finally {
+      setCheckingSession(false);
+    }
+  }
+
+  async function handleOnboardingComplete() {
+    if (!token) return;
+    setCheckingSession(true);
+    try {
+      await loadDashboard(token);
+      setOnboardingStudent(null);
     } finally {
       setCheckingSession(false);
     }
@@ -101,6 +123,7 @@ export function StudentPortalClient() {
     clearStoredToken();
     setToken(null);
     setDashboard(null);
+    setOnboardingStudent(null);
   }
 
   if (checkingSession) {
@@ -108,6 +131,16 @@ export function StudentPortalClient() {
       <Theme theme="g10">
         <Loading description="Loading Proxima Class Student Portal..." withOverlay />
       </Theme>
+    );
+  }
+
+  if (token && onboardingStudent) {
+    return (
+      <StudentCredentialsSetup
+        token={token}
+        student={onboardingStudent}
+        onComplete={handleOnboardingComplete}
+      />
     );
   }
 

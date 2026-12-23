@@ -74,3 +74,170 @@
 .student-announcement-tile {
   border-left: 3px solid var(--cds-support-info);
 }
+
+/* Profile Card (Top of Dashboard) */
+.student-pf-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--cds-border-subtle-01);
+  border-top: 3px solid var(--cds-interactive);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(15, 98, 254, 0.1), transparent 46%),
+    var(--cds-layer-01);
+  margin-bottom: 1.25rem;
+}
+
+.student-pf-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.student-pf-identity {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+}
+
+.student-pf-avatar {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0f62fe 0%, #4589ff 55%, #007d79 100%);
+  box-shadow: 0 0 0 3px var(--cds-layer-01), 0 0 0 5px rgba(15, 98, 254, 0.35);
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.student-pf-avatar:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px var(--cds-layer-01), 0 0 18px rgba(15, 98, 254, 0.55);
+}
+
+.student-pf-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.student-pf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.student-pf-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.875rem 1.25rem;
+  margin-top: 1.25rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--cds-border-subtle-01);
+}
+
+.student-pf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.student-pf-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cds-text-secondary);
+}
+
+.student-pf-field-value {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--cds-text-primary);
+}
+
+.student-pf-mobile-toggle {
+  display: none;
+  margin-top: 1rem;
+}
+
+@media (max-width: 767px) {
+  .student-pf-mobile-toggle {
+    display: block;
+  }
+
+  .student-pf-details-grid.is-collapsed-mobile {
+    display: none;
+  }
+}
+
+/* Interactive Futuristic Hover Buttons */
+.student-futuristic-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease !important;
+}
+
+.student-futuristic-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.student-futuristic-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 18px -4px rgba(15, 98, 254, 0.45),
+    0 0 0 1px rgba(69, 137, 255, 0.65);
+}
+
+.student-futuristic-btn:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.student-futuristic-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px -2px rgba(15, 98, 254, 0.35);
+}
+
+.student-futuristic-btn svg {
+  transition: transform 0.22s ease;
+}
+
+.student-futuristic-btn:hover:not(:disabled) svg {
+  transform: translateX(2px) scale(1.08);
+}
+
+.student-futuristic-btn--danger:hover:not(:disabled) {
+  box-shadow:
+    0 6px 18px -4px rgba(218, 30, 40, 0.45),
+    0 0 0 1px rgba(250, 77, 86, 0.7);
+}

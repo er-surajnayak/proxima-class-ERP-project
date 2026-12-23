@@ -57,7 +57,9 @@ import { submitStudentAssignment } from "@/lib/student/api";
 import type {
   AssignmentItem,
   StudentDashboardResponse,
+  StudentProfile,
 } from "@/lib/student/types";
+import { StudentProfileCard } from "./StudentProfileCard";
 
 type NavSection =
   | "overview"
@@ -281,41 +283,15 @@ export function StudentDashboard({
       <Content className="student-dashboard-content">
         <Grid fullWidth>
           <Column lg={16} md={8} sm={4}>
-            <div className="student-section-heading">
-              <div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.5rem",
-                    flexWrap: "wrap",
-                    marginBottom: "0.35rem",
-                  }}
-                >
-                  <Tag type="blue">{student.student_code}</Tag>
-                  <Tag type="teal">
-                    Semester {student.semester} · {student.section}
-                  </Tag>
-                  <Tag type="purple">{student.academic_standing}</Tag>
-                </div>
-                <h1 style={{ fontSize: "1.75rem", fontWeight: 400, margin: 0 }}>
-                  Welcome back, {student.full_name}
-                </h1>
-                <p
-                  style={{
-                    marginTop: "0.25rem",
-                    color: "var(--cds-text-secondary)",
-                    fontSize: "0.875rem",
-                  }}
-                >
-                  {student.program} · Batch {student.batch} · Faculty Mentor:{" "}
-                  {student.mentor_name}
-                </p>
-              </div>
-              <Button kind="ghost" size="sm" renderIcon={Logout} onClick={onLogout}>
-                Sign out
-              </Button>
-            </div>
+            <StudentProfileCard
+              token={token}
+              student={student}
+              attendancePct={kpis.overall_attendance_pct}
+              onProfileUpdated={(updated: StudentProfile) =>
+                setDashboard((prev) => ({ ...prev, student: updated }))
+              }
+              onLogout={onLogout}
+            />
           </Column>
 
           {banner && (
@@ -369,6 +345,7 @@ export function StudentDashboard({
               <Button
                 kind="ghost"
                 size="sm"
+                className="student-futuristic-btn"
                 onClick={() => setActiveSection("assignments")}
                 style={{ paddingLeft: 0 }}
               >
@@ -388,6 +365,7 @@ export function StudentDashboard({
               <Button
                 kind="ghost"
                 size="sm"
+                className="student-futuristic-btn"
                 onClick={() => setActiveSection("timetable")}
                 style={{ paddingLeft: 0 }}
               >
@@ -408,6 +386,7 @@ export function StudentDashboard({
                     <Button
                       kind="tertiary"
                       size="sm"
+                      className="student-futuristic-btn"
                       onClick={() => setActiveSection("timetable")}
                     >
                       All Sessions
@@ -745,6 +724,7 @@ export function StudentDashboard({
                                   <Button
                                     size="sm"
                                     kind="primary"
+                                    className="student-futuristic-btn"
                                     disabled={submittingId === original.id}
                                     onClick={() => handleSubmitAssignment(original)}
                                   >

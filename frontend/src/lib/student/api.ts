@@ -1,9 +1,13 @@
 import type {
   AssignmentItem,
+  ChangePasswordRequest,
   StudentDashboardResponse,
   StudentLoginRequest,
   StudentLoginResponse,
+  StudentOnboardingRequest,
   StudentProfile,
+  StudentProfileUpdateRequest,
+  StudentRegisterRequest,
 } from "./types";
 
 const API_BASE_URL = (
@@ -57,6 +61,26 @@ export function loginStudent(
   });
 }
 
+export function registerStudent(
+  payload: StudentRegisterRequest,
+): Promise<StudentLoginResponse> {
+  return requestJson<StudentLoginResponse>("/api/v1/students/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function completeStudentOnboarding(
+  token: string,
+  payload: StudentOnboardingRequest,
+): Promise<StudentProfile> {
+  return requestJson<StudentProfile>("/api/v1/students/onboarding", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
 export function logoutStudent(token: string): Promise<{ status: string }> {
   return requestJson<{ status: string }>("/api/v1/students/logout", {
     method: "POST",
@@ -91,4 +115,26 @@ export function submitStudentAssignment(
       body: JSON.stringify({ submission_note: submissionNote || null }),
     },
   );
+}
+
+export function updateStudentProfile(
+  token: string,
+  payload: StudentProfileUpdateRequest,
+): Promise<StudentProfile> {
+  return requestJson<StudentProfile>("/api/v1/students/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function changeStudentPassword(
+  token: string,
+  payload: ChangePasswordRequest,
+): Promise<{ status: string }> {
+  return requestJson<{ status: string }>("/api/v1/students/change-password", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
 }
