@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     supabase_url: str = ""
     supabase_key: str = ""
+    auth_secret: str = "proxima-erp-local-dev-secret-key"
+    token_ttl_seconds: int = 86400
+    notifications_db_path: str = "data/student_notifications.db"
 
     model_config = SettingsConfigDict(
         env_file=".env",

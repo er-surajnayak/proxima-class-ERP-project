@@ -1,0 +1,128 @@
+/* Carbon Design System overrides & layout helpers for the Student Notification Portal */
+
+.student-carbon-shell {
+  min-height: 100vh;
+  background-color: var(--cds-background, #f4f4f4);
+  color: var(--cds-text-primary, #161616);
+}
+
+.student-carbon-main {
+  padding-top: 3rem;
+  min-height: 100vh;
+}
+
+@media (min-width: 66rem) {
+  .student-carbon-main--with-sidenav {
+    margin-left: 16rem;
+  }
+}
+
+.student-carbon-content {
+  padding: 1.5rem 1.5rem 3rem;
+  max-width: 1400px;
+}
+
+.student-login-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background-color: var(--cds-background, #f4f4f4);
+}
+
+.student-login-card {
+  width: 100%;
+  max-width: 960px;
+}
+
+.student-kpi-tile {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-left: 3px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.student-kpi-tile--alert {
+  border-left-color: var(--cds-support-error, #da1e28);
+}
+
+.student-kpi-tile--info {
+  border-left-color: var(--cds-interactive, #0f62fe);
+}
+
+.student-kpi-tile--success {
+  border-left-color: var(--cds-support-success, #24a148);
+}
+
+.student-kpi-value {
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.2;
+  margin-top: 0.5rem;
+}
+
+.student-notification-card {
+  border-left: 4px solid transparent;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.student-notification-card--unread {
+  border-left-color: var(--cds-interactive, #0f62fe);
+  background-color: var(--cds-layer-01, #ffffff);
+}
+
+.student-notification-card--read {
+  border-left-color: var(--cds-border-subtle-01, #c6c6c6);
+  opacity: 0.9;
+}
+
+.student-toast-stack {
+  position: fixed;
+  top: 3.75rem;
+  right: 1rem;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+.student-bell-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.student-bell-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 9999px;
+  background-color: #da1e28;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.student-sidenav-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  background-color: var(--cds-interactive, #0f62fe);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
