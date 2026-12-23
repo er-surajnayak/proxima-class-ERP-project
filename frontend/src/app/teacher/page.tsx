@@ -401,7 +401,11 @@ export default function TeacherPortalPage() {
                       {dashboard.quick_links.map((link) => (
                         <ClickableTile
                           key={link.label}
-                          href={link.href}
+                          href={
+                            link.label === "Academic Calendar"
+                              ? "/academic-calendar"
+                              : link.href
+                          }
                           style={{ background: "#f4f4f4", padding: "1rem" }}
                         >
                           <div
