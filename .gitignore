@@ -8,6 +8,10 @@ env/
 .env
 .env.local
 
+# Generated notes data (rebuilt by app.db.notes_db.init_db on first run)
+backend/data/
+backend/uploads/
+
 # Node / Next.js
 node_modules/
 .next/

@@ -16,6 +16,11 @@ const portals = [
     description: "Track student progress, attendance, and announcements.",
     href: "/parent",
   },
+  {
+    title: "Student Notes",
+    description: "Upload, search, bookmark and download shared study materials.",
+    href: "/notes",
+  },
 ];
 
 export default function Home() {
