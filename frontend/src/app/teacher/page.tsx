@@ -436,20 +436,26 @@ export default function TeacherPortalPage() {
                       <h3>Recent Announcements</h3>
                     </div>
                     <div style={{ display: "grid", gap: "0.75rem" }}>
-                      {dashboard.recent_announcements.map((ann) => (
-                        <div
-                          key={ann.id}
-                          style={{
-                            borderBottom: "1px solid #e0e0e0",
-                            paddingBottom: "0.5rem",
-                          }}
-                        >
-                          <div style={{ fontWeight: 600 }}>{ann.title}</div>
-                          <div style={{ fontSize: "0.8125rem", color: "#525252" }}>
-                            {ann.category} · {ann.date}
-                          </div>
+                      {dashboard.recent_announcements.length === 0 ? (
+                        <div style={{ fontSize: "0.875rem", color: "#525252" }}>
+                          No announcements yet.
                         </div>
-                      ))}
+                      ) : (
+                        dashboard.recent_announcements.map((ann) => (
+                          <div
+                            key={ann.id}
+                            style={{
+                              borderBottom: "1px solid #e0e0e0",
+                              paddingBottom: "0.5rem",
+                            }}
+                          >
+                            <div style={{ fontWeight: 600 }}>{ann.title}</div>
+                            <div style={{ fontSize: "0.8125rem", color: "#525252" }}>
+                              {ann.category} · {ann.date}
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </Tile>
 
@@ -466,23 +472,32 @@ export default function TeacherPortalPage() {
                       <h3>Upcoming Events</h3>
                     </div>
                     <div style={{ display: "grid", gap: "0.75rem" }}>
-                      {dashboard.upcoming_events.map((evt) => (
-                        <div
-                          key={evt.id}
-                          style={{
-                            borderBottom: "1px solid #e0e0e0",
-                            paddingBottom: "0.5rem",
-                          }}
-                        >
-                          <div style={{ fontWeight: 600 }}>{evt.title}</div>
-                          <div style={{ fontSize: "0.8125rem", color: "#525252" }}>
-                            {evt.date} · {evt.time}
-                          </div>
-                          <div style={{ fontSize: "0.8125rem", color: "#525252" }}>
-                            {evt.location}
-                          </div>
+                      {dashboard.upcoming_events.length === 0 ? (
+                        <div style={{ fontSize: "0.875rem", color: "#525252" }}>
+                          No upcoming events.{" "}
+                          <a href="/academic-calendar" style={{ color: "#0f62fe" }}>
+                            Open Academic Calendar
+                          </a>
                         </div>
-                      ))}
+                      ) : (
+                        dashboard.upcoming_events.map((evt) => (
+                          <div
+                            key={evt.id}
+                            style={{
+                              borderBottom: "1px solid #e0e0e0",
+                              paddingBottom: "0.5rem",
+                            }}
+                          >
+                            <div style={{ fontWeight: 600 }}>{evt.title}</div>
+                            <div style={{ fontSize: "0.8125rem", color: "#525252" }}>
+                              {evt.date} · {evt.time}
+                            </div>
+                            <div style={{ fontSize: "0.8125rem", color: "#525252" }}>
+                              {evt.location}
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </Tile>
                 </Column>

@@ -54,22 +54,15 @@ _STUDENTS_DB: list[dict[str, str]] = [
     {"id": "STU-006", "name": "Sana Khan", "class_id": "CLS-11A", "class_name": "Grade 11 - Section A", "subject": "Physics", "attendance": "91%"},
 ]
 
-_ANNOUNCEMENTS: list[dict[str, str]] = [
-    {"id": "ANN-1", "title": "Mid-Term Exam Schedule Published", "date": "2026-12-18", "category": "Academics"},
-    {"id": "ANN-2", "title": "Faculty Review Meeting at 3:30 PM", "date": "2026-12-17", "category": "Administration"},
-    {"id": "ANN-3", "title": "Winter Break Notice (Dec 24 - Jan 2)", "date": "2026-12-15", "category": "General"},
-]
+_ANNOUNCEMENTS: list[dict[str, str]] = []
 
-_UPCOMING_EVENTS: list[dict[str, str]] = [
-    {"id": "EVT-1", "title": "Parent-Teacher Conference", "date": "2026-12-20", "time": "10:00 AM - 01:00 PM", "location": "Main Auditorium"},
-    {"id": "EVT-2", "title": "Science & Coding Expo", "date": "2026-12-22", "time": "09:30 AM - 03:00 PM", "location": "Innovation Hall"},
-]
+_UPCOMING_EVENTS: list[dict[str, str]] = []
 
 _QUICK_LINKS: list[dict[str, str]] = [
     {"label": "Mark Attendance", "href": "#attendance", "description": "Record daily class attendance"},
     {"label": "Enter Marks & Results", "href": "#marks", "description": "Update assessment scores"},
     {"label": "Upload Class Notes", "href": "#notes", "description": "Share study materials"},
-    {"label": "Academic Calendar", "href": "#calendar", "description": "View term dates and holidays"},
+    {"label": "Academic Calendar", "href": "/academic-calendar", "description": "View term dates, holidays, and class events"},
 ]
 
 # Active bearer tokens -> teacher email
@@ -182,9 +175,23 @@ async def logout_teacher(session: tuple[str, dict[str, Any]] = Depends(_get_curr
 @router.get("/dashboard")
 async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher)) -> dict[str, Any]:
     """FR-02 & FR-04: Return dashboard data scoped to the authenticated teacher."""
+    from app.services import calendar_store
+
     _, teacher = session
     assigned_class_ids = {cls["id"] for cls in teacher["assigned_classes"]}
     assigned_students = [s for s in _STUDENTS_DB if s["class_id"] in assigned_class_ids]
+
+    calendar_events = calendar_store.list_events()
+    upcoming_events = [
+        {
+            "id": ev.id,
+            "title": ev.title,
+            "date": ev.start_date,
+            "time": ev.start_time or "All day",
+            "location": ev.class_name or ev.scope.value.title(),
+        }
+        for ev in calendar_events
+    ]
 
     return {
         "teacher": {
@@ -196,7 +203,7 @@ async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_g
         "assigned_classes": teacher["assigned_classes"],
         "assigned_students_count": len(assigned_students),
         "recent_announcements": _ANNOUNCEMENTS,
-        "upcoming_events": _UPCOMING_EVENTS,
+        "upcoming_events": upcoming_events,
         "quick_links": _QUICK_LINKS,
     }
 

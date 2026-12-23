@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import uuid4
 
+from app.core.config import settings
+from app.db.supabase import get_supabase_client
 from app.schemas.academic_calendar import (
     CalendarEventCreate,
     CalendarEventOut,
@@ -15,151 +17,35 @@ from app.schemas.academic_calendar import (
 
 AUTHORIZED_INSTITUTION_ROLES = {UserRole.ADMIN, UserRole.PRINCIPAL}
 
-_EVENTS: list[CalendarEventOut] = [
-    CalendarEventOut(
-        id="inst-term-1",
-        title="Spring Term 2026–27",
-        description="Official Spring academic term.",
-        category=EventCategory.TERM,
-        scope=EventScope.INSTITUTION,
-        start_date="2026-12-01",
-        end_date="2027-03-31",
-        created_by_role=UserRole.ADMIN,
-        visible_to_students_parents=True,
-        remind_before_hours=48,
-        updated_at=datetime.now(timezone.utc),
-    ),
-    CalendarEventOut(
-        id="inst-holiday-1",
-        title="Winter Break",
-        description="Institution-wide winter holiday.",
-        category=EventCategory.HOLIDAY,
-        scope=EventScope.INSTITUTION,
-        start_date="2026-12-24",
-        end_date="2027-01-02",
-        created_by_role=UserRole.ADMIN,
-        visible_to_students_parents=True,
-        remind_before_hours=72,
-        updated_at=datetime.now(timezone.utc),
-    ),
-    CalendarEventOut(
-        id="inst-exam-1",
-        title="Mid-Term Examinations",
-        description="Institution-wide mid-term exam week.",
-        category=EventCategory.EXAM,
-        scope=EventScope.INSTITUTION,
-        start_date="2027-01-18",
-        end_date="2027-01-23",
-        start_time="09:00",
-        created_by_role=UserRole.PRINCIPAL,
-        visible_to_students_parents=True,
-        remind_before_hours=48,
-        updated_at=datetime.now(timezone.utc),
-    ),
-    CalendarEventOut(
-        id="inst-event-1",
-        title="Annual Science & Tech Fair",
-        description="All-school exhibition in the main auditorium.",
-        category=EventCategory.EVENT,
-        scope=EventScope.INSTITUTION,
-        start_date="2026-12-21",
-        start_time="10:00",
-        created_by_role=UserRole.ADMIN,
-        visible_to_students_parents=True,
-        remind_before_hours=24,
-        updated_at=datetime.now(timezone.utc),
-    ),
-    CalendarEventOut(
-        id="cls-test-1",
-        title="Quadratic Equations Unit Test",
-        description="Chapters 4 & 5 closed-book test.",
-        category=EventCategory.TEST,
-        scope=EventScope.CLASS,
-        start_date="2026-12-19",
-        start_time="10:30",
-        class_id="10A",
-        class_name="Grade 10 - Section A",
-        created_by_role=UserRole.TEACHER,
-        visible_to_students_parents=True,
-        remind_before_hours=24,
-        updated_at=datetime.now(timezone.utc),
-    ),
-    CalendarEventOut(
-        id="cls-due-1",
-        title="Physics Lab Report Due",
-        description="Submit Optics lab report via student portal.",
-        category=EventCategory.DUE_DATE,
-        scope=EventScope.CLASS,
-        start_date="2026-12-18",
-        start_time="17:00",
-        class_id="10B",
-        class_name="Grade 10 - Section B",
-        created_by_role=UserRole.TEACHER,
-        visible_to_students_parents=True,
-        remind_before_hours=24,
-        updated_at=datetime.now(timezone.utc),
-    ),
-]
+_TABLE = "academic_calendar_events"
 
-_TIMETABLE: list[TimetableSlotOut] = [
-    TimetableSlotOut(
-        id="tt-1",
-        class_id="10A",
-        class_name="Grade 10 - Section A",
-        subject="Mathematics",
-        teacher_id="teacher-1",
-        day_of_week="Monday",
-        start_time="09:00",
-        end_time="09:50",
-        room="Room 204",
-    ),
-    TimetableSlotOut(
-        id="tt-2",
-        class_id="10B",
-        class_name="Grade 10 - Section B",
-        subject="Physics",
-        teacher_id="teacher-1",
-        day_of_week="Monday",
-        start_time="11:00",
-        end_time="11:50",
-        room="Lab 102",
-    ),
-    TimetableSlotOut(
-        id="tt-3",
-        class_id="10A",
-        class_name="Grade 10 - Section A",
-        subject="Mathematics",
-        teacher_id="teacher-1",
-        day_of_week="Wednesday",
-        start_time="10:00",
-        end_time="10:50",
-        room="Room 204",
-    ),
-    TimetableSlotOut(
-        id="tt-4",
-        class_id="11A",
-        class_name="Grade 11 - Section A",
-        subject="Applied Calculus",
-        teacher_id="teacher-1",
-        day_of_week="Thursday",
-        start_time="13:30",
-        end_time="14:20",
-        room="Room 301",
-    ),
-    TimetableSlotOut(
-        id="tt-5",
-        class_id="10B",
-        class_name="Grade 10 - Section B",
-        subject="Physics",
-        teacher_id="teacher-1",
-        day_of_week="Friday",
-        start_time="09:00",
-        end_time="09:50",
-        room="Lab 102",
-    ),
-]
-
+# In-memory fallback stores (empty by default — no hardcoded dummy data)
+_EVENTS: list[CalendarEventOut] = []
+_TIMETABLE: list[TimetableSlotOut] = []
 _ACKNOWLEDGED_REMINDERS: set[str] = set()
+
+
+def _supabase_enabled() -> bool:
+    return bool(settings.supabase_url and settings.supabase_key)
+
+
+def _row_to_event(row: dict) -> CalendarEventOut:
+    return CalendarEventOut(
+        id=row["id"],
+        title=row["title"],
+        description=row.get("description") or "",
+        category=EventCategory(row["category"]),
+        scope=EventScope(row["scope"]),
+        start_date=row["start_date"],
+        end_date=row.get("end_date"),
+        start_time=row.get("start_time"),
+        class_id=row.get("class_id"),
+        class_name=row.get("class_name"),
+        remind_before_hours=row.get("remind_before_hours", 24),
+        created_by_role=UserRole(row.get("created_by_role", "teacher")),
+        visible_to_students_parents=row.get("visible_to_students_parents", True),
+        updated_at=row.get("updated_at") or datetime.now(timezone.utc),
+    )
 
 
 def list_events(
@@ -167,39 +53,112 @@ def list_events(
     category: Optional[EventCategory] = None,
     class_id: Optional[str] = None,
 ) -> list[CalendarEventOut]:
-    results = _EVENTS
+    if _supabase_enabled():
+        try:
+            res = get_supabase_client().table(_TABLE).select("*").execute()
+            results = [_row_to_event(r) for r in (res.data or [])]
+        except Exception:
+            results = list(_EVENTS)
+    else:
+        results = list(_EVENTS)
+
     if scope:
         results = [e for e in results if e.scope == scope]
     if category:
         results = [e for e in results if e.category == category]
     if class_id:
         results = [
-            e for e in results if e.scope == EventScope.INSTITUTION or e.class_id == class_id
+            e
+            for e in results
+            if e.scope == EventScope.INSTITUTION or e.class_id == class_id
         ]
     return sorted(results, key=lambda e: e.start_date)
 
 
 def create_event(payload: CalendarEventCreate, role: UserRole) -> CalendarEventOut:
+    now = datetime.now(timezone.utc)
     event = CalendarEventOut(
         id=f"{payload.scope.value}-{uuid4().hex[:8]}",
         **payload.model_dump(),
         created_by_role=role,
         visible_to_students_parents=True,
-        updated_at=datetime.now(timezone.utc),
+        updated_at=now,
     )
+    if _supabase_enabled():
+        try:
+            row = {
+                "id": event.id,
+                "title": event.title,
+                "description": event.description,
+                "category": event.category.value,
+                "scope": event.scope.value,
+                "start_date": event.start_date,
+                "end_date": event.end_date,
+                "start_time": event.start_time,
+                "class_id": event.class_id,
+                "class_name": event.class_name,
+                "remind_before_hours": event.remind_before_hours,
+                "created_by_role": event.created_by_role.value,
+                "visible_to_students_parents": event.visible_to_students_parents,
+                "updated_at": now.isoformat(),
+            }
+            get_supabase_client().table(_TABLE).insert(row).execute()
+            return event
+        except Exception:
+            pass
     _EVENTS.append(event)
     return event
 
 
 def get_event(event_id: str) -> Optional[CalendarEventOut]:
+    if _supabase_enabled():
+        try:
+            res = (
+                get_supabase_client()
+                .table(_TABLE)
+                .select("*")
+                .eq("id", event_id)
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                return _row_to_event(res.data[0])
+            return None
+        except Exception:
+            pass
     return next((e for e in _EVENTS if e.id == event_id), None)
 
 
-def update_event(event_id: str, payload: CalendarEventUpdate) -> Optional[CalendarEventOut]:
+def update_event(
+    event_id: str, payload: CalendarEventUpdate
+) -> Optional[CalendarEventOut]:
+    updates = payload.model_dump(exclude_unset=True)
+    if _supabase_enabled():
+        try:
+            existing = get_event(event_id)
+            if not existing:
+                return None
+            db_updates = {
+                k: (v.value if hasattr(v, "value") else v)
+                for k, v in updates.items()
+            }
+            db_updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+            res = (
+                get_supabase_client()
+                .table(_TABLE)
+                .update(db_updates)
+                .eq("id", event_id)
+                .execute()
+            )
+            if res.data:
+                return _row_to_event(res.data[0])
+        except Exception:
+            pass
+
     for idx, existing in enumerate(_EVENTS):
         if existing.id == event_id:
             updated_data = existing.model_dump()
-            for k, v in payload.model_dump(exclude_unset=True).items():
+            for k, v in updates.items():
                 updated_data[k] = v
             updated_data["updated_at"] = datetime.now(timezone.utc)
             updated = CalendarEventOut(**updated_data)
@@ -209,6 +168,20 @@ def update_event(event_id: str, payload: CalendarEventUpdate) -> Optional[Calend
 
 
 def delete_event(event_id: str) -> bool:
+    if _supabase_enabled():
+        try:
+            res = (
+                get_supabase_client()
+                .table(_TABLE)
+                .delete()
+                .eq("id", event_id)
+                .execute()
+            )
+            if res.data:
+                return True
+            return False
+        except Exception:
+            pass
     for idx, existing in enumerate(_EVENTS):
         if existing.id == event_id:
             _EVENTS.pop(idx)
@@ -216,7 +189,9 @@ def delete_event(event_id: str) -> bool:
     return False
 
 
-def list_timetable(teacher_id: str = "teacher-1", day_of_week: Optional[str] = None) -> list[TimetableSlotOut]:
+def list_timetable(
+    teacher_id: str = "teacher-1", day_of_week: Optional[str] = None
+) -> list[TimetableSlotOut]:
     slots = [s for s in _TIMETABLE if s.teacher_id == teacher_id]
     if day_of_week:
         slots = [s for s in slots if s.day_of_week.lower() == day_of_week.lower()]
@@ -225,7 +200,7 @@ def list_timetable(teacher_id: str = "teacher-1", day_of_week: Optional[str] = N
 
 def list_reminders() -> list[ReminderOut]:
     reminders: list[ReminderOut] = []
-    for ev in sorted(_EVENTS, key=lambda e: e.start_date):
+    for ev in list_events():
         rem_id = f"rem-{ev.id}"
         target = ev.class_name or "All Classes"
         time_part = f" at {ev.start_time}" if ev.start_time else ""
