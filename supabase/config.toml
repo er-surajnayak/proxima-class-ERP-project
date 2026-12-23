@@ -1,0 +1,6 @@
+project_id = "vtbekfoqbeulscfciqrc"
+
+[auth]
+enabled = true
+site_url = "https://proxima-erp.vercel.app"
+additional_redirect_urls = ["https://proxima-erp.vercel.app/**", "http://localhost:3000"]
