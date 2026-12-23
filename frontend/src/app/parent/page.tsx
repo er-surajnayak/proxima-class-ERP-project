@@ -343,156 +343,24 @@ export default function ParentLoginDashboardPage() {
                 </Column>
               </>
             ) : (
-              <>
-                <Column lg={7} md={4} sm={4} style={{ marginBottom: "1.5rem" }}>
-                  <Tile style={{ padding: "2rem", height: "100%" }}>
-                    <Stack gap={5}>
-                      <div>
-                        <Tag type="blue" size="md">
-                          Parent Portal
-                        </Tag>
-                        <h1
-                          style={{
-                            fontSize: "2rem",
-                            fontWeight: 600,
-                            marginTop: "0.75rem",
-                            lineHeight: 1.2,
-                          }}
-                        >
-                          Proxima Class ERP
-                        </h1>
-                        <p
-                          style={{
-                            color: "var(--cds-text-secondary)",
-                            marginTop: "0.75rem",
-                            lineHeight: 1.5,
-                          }}
-                        >
-                          Sign in to monitor your child&apos;s attendance, exam
-                          marks, teacher messages, and academic circulars in one
-                          place.
-                        </p>
-                      </div>
-
-                      <Stack gap={3}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                          <Security size={20} />
-                          <span>Role-based parent authentication via FastAPI</span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                          <Education size={20} />
-                          <span>Real-time marks, attendance, and student profile</span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                          <Chat size={20} />
-                          <span>Direct teacher communication &amp; circulars</span>
-                        </div>
-                      </Stack>
-
-                      <Tile
-                        style={{
-                          backgroundColor: "var(--cds-layer-02)",
-                          padding: "1rem",
-                        }}
-                      >
-                        <p style={{ fontSize: "0.875rem", fontWeight: 600 }}>
-                          Demo Parent Credentials (Development)
-                        </p>
-                        <p
-                          style={{
-                            fontSize: "0.8125rem",
-                            color: "var(--cds-text-secondary)",
-                            marginTop: "0.25rem",
-                          }}
-                        >
-                          Email: <code>parent@proximaclass.edu</code>
-                          <br />
-                          Password: <code>Parent@123</code>
-                        </p>
-                      </Tile>
-                    </Stack>
-                  </Tile>
-                </Column>
-
-                <Column lg={9} md={4} sm={4}>
-                  <Tile style={{ padding: "2rem" }}>
-                    <Form onSubmit={handleLogin}>
-                      <Stack gap={6}>
-                        <div>
-                          <h2 style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-                            Parent Sign In
-                          </h2>
-                          <p
-                            style={{
-                              fontSize: "0.875rem",
-                              color: "var(--cds-text-secondary)",
-                              marginTop: "0.25rem",
-                            }}
-                          >
-                            Enter your registered parent email and password.
-                          </p>
-                        </div>
-
-                        {error && (
-                          <InlineNotification
-                            kind="error"
-                            title="Sign-in failed"
-                            subtitle={error}
-                            onCloseButtonClick={() => setError(null)}
-                          />
-                        )}
-
-                        <TextInput
-                          id="parent-email"
-                          type="email"
-                          labelText="Parent Email"
-                          placeholder="parent@proximaclass.edu"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          required
-                        />
-
-                        <PasswordInput
-                          id="parent-password"
-                          labelText="Password"
-                          placeholder="Enter your password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          required
-                        />
-
-                        <Checkbox
-                          id="parent-remember-me"
-                          labelText="Keep me signed in on this device"
-                          checked={rememberMe}
-                          onChange={(_, { checked }) => setRememberMe(checked)}
-                        />
-
-                        <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            gap: "1rem",
-                          }}
-                        >
-                          <Button
-                            type="submit"
-                            renderIcon={loading ? undefined : ArrowRight}
-                            disabled={loading}
-                          >
-                            {loading ? "Signing in..." : "Sign in to Parent Portal"}
-                          </Button>
-                          <Button kind="ghost" href="/" renderIcon={Login}>
-                            Back to Portal Selection
-                          </Button>
-                        </div>
-                      </Stack>
-                    </Form>
-                  </Tile>
-                </Column>
-              </>
+              <Column lg={16} md={8} sm={4}>
+                <Tile style={{ padding: "2rem", maxWidth: "28rem", margin: "4rem auto" }}>
+                  <Stack gap={4}>
+                    <h2 style={{ fontSize: "1.5rem", fontWeight: 600 }}>
+                      Please sign in
+                    </h2>
+                    <p style={{ color: "var(--cds-text-secondary)" }}>
+                      Use the unified Sign in / Sign up page to access your
+                      Parent Portal.
+                    </p>
+                    <div>
+                      <Button href="/" kind="primary" renderIcon={Login}>
+                        Go to Sign in
+                      </Button>
+                    </div>
+                  </Stack>
+                </Tile>
+              </Column>
             )}
           </Grid>
         </main>
