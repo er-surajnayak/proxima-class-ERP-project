@@ -100,12 +100,45 @@ def _get_current_teacher(authorization: str | None = Header(default=None)) -> tu
         )
     token = authorization.removeprefix("Bearer ").strip()
     email = _ACTIVE_SESSIONS.get(token)
-    if not email or email not in _TEACHERS_DB:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired or logged out. Please log in again.",
-        )
-    return token, _TEACHERS_DB[email]
+    if email and email in _TEACHERS_DB:
+        return token, _TEACHERS_DB[email]
+
+    # Verify Supabase JWT for real signed-up/logged-in teachers
+    from app.core.config import settings
+    from app.db.supabase import get_supabase_client
+
+    if settings.supabase_url and settings.supabase_key:
+        try:
+            supabase = get_supabase_client()
+            user_res = supabase.auth.get_user(token)
+            user = user_res.user if user_res else None
+            if user and user.email:
+                user_email = user.email.lower()
+                if user_email not in _TEACHERS_DB:
+                    user_meta = user.user_metadata or {}
+                    full_name = str(
+                        user_meta.get("full_name")
+                        or user_email.split("@")[0].replace(".", " ").title()
+                    )
+                    _TEACHERS_DB[user_email] = {
+                        "id": f"TCH-{user.id[:8].upper()}",
+                        "name": full_name,
+                        "email": user_email,
+                        "password_hash": "",
+                        "department": "Faculty",
+                        "phone": "",
+                        "office_room": "Main Block",
+                        "bio": "Faculty member at Proxima Class ERP.",
+                        "assigned_classes": [],
+                    }
+                return token, _TEACHERS_DB[user_email]
+        except Exception:
+            pass
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Session expired or logged out. Please log in again.",
+    )
 
 
 @router.get("/")
