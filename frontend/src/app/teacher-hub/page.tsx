@@ -323,11 +323,11 @@ export default function TeacherHubPage() {
 
           <Tabs>
             <TabList aria-label="Teacher Hub Sections">
-              <Tab renderIcon={Bullhorn}>Announcements (FR-25)</Tab>
-              <Tab renderIcon={DocumentTasks}>Assignments (FR-26)</Tab>
-              <Tab renderIcon={CheckmarkFilled}>Submissions (FR-27)</Tab>
+              <Tab renderIcon={Bullhorn}>Announcements</Tab>
+              <Tab renderIcon={DocumentTasks}>Assignments</Tab>
+              <Tab renderIcon={CheckmarkFilled}>Submissions</Tab>
               <Tab renderIcon={NotificationIcon}>
-                Notifications (FR-28) {unreadCount > 0 ? `(${unreadCount})` : ""}
+                Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
               </Tab>
             </TabList>
 
