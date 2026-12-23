@@ -1,5 +1,5 @@
-import { StudentNotificationsApp } from "@/components/student-notifications/StudentNotificationsApp";
+import { StudentPortalClient } from "@/components/student/StudentPortalClient";
 
 export default function StudentPortalPage() {
-  return <StudentNotificationsApp />;
+  return <StudentPortalClient />;
 }

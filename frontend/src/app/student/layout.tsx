@@ -1,15 +1,15 @@
-import "@carbon/styles/css/styles.min.css";
-import "./student-carbon.css";
-
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@carbon/styles/css/styles.min.css";
+import "./student-carbon.scss";
+import "./student-carbon.css";
 
 export const metadata: Metadata = {
-  title: "Student Notification System | Proxima Class ERP",
+  title: "Student Portal | Proxima Class ERP",
   description:
-    "IBM Carbon Student Notification System for assignments, attendance (<75% alerts), examinations, and college events.",
+    "IBM Carbon Student Login, Academic ERP Dashboard & Student Notification System for Proxima Class.",
 };
 
 export default function StudentLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+  return <div className="student-carbon-root">{children}</div>;
 }
