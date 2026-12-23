@@ -111,12 +111,14 @@ interface ParentNotification {
 }
 
 export default function TeacherPortalPage() {
-  const todayStr = new Date().toISOString().split("T")[0];
-
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>("CLS-10A");
-  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedSession, setSelectedSession] = useState<string>("Morning");
+
+  useEffect(() => {
+    setSelectedDate(new Date().toISOString().split("T")[0]);
+  }, []);
   const [students, setStudents] = useState<StudentInfo[]>([]);
   const [attendanceMap, setAttendanceMap] = useState<
     Record<string, AttendanceStatus>
