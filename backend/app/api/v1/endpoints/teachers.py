@@ -24,9 +24,10 @@ _ANNOUNCEMENTS: list[dict[str, str]] = []
 _UPCOMING_EVENTS: list[dict[str, str]] = []
 
 _QUICK_LINKS: list[dict[str, str]] = [
-    {"label": "Mark Attendance", "href": "#attendance", "description": "Record daily class attendance"},
-    {"label": "Enter Marks & Results", "href": "#marks", "description": "Update assessment scores"},
-    {"label": "Upload Class Notes", "href": "#notes", "description": "Share study materials"},
+    {"label": "Mark Attendance", "href": "/attendance", "description": "Record daily class attendance"},
+    {"label": "Enter Marks & Results", "href": "/marks", "description": "Update assessment scores"},
+    {"label": "Upload Class Notes", "href": "/materials", "description": "Share study materials"},
+    {"label": "Announcements & Hub", "href": "/teacher-hub", "description": "Post announcements and review submissions"},
     {"label": "Academic Calendar", "href": "/academic-calendar", "description": "View term dates, holidays, and class events"},
 ]
 
@@ -140,6 +141,7 @@ async def logout_teacher(session: tuple[str, dict[str, Any]] = Depends(_get_curr
 @router.get("/dashboard")
 async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher)) -> dict[str, Any]:
     """FR-02 & FR-04: Return dashboard data scoped to the authenticated teacher."""
+    from app.api.v1.endpoints import teacher_hub
     from app.services import calendar_store
 
     _, teacher = session
@@ -158,6 +160,17 @@ async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_g
         for ev in calendar_events
     ]
 
+    recent_announcements = [
+        {
+            "id": ann.id,
+            "title": ann.title,
+            "date": (ann.published_at or ann.created_at)[:10],
+            "category": ", ".join(ann.target_groups) if ann.target_groups else "General",
+        }
+        for ann in teacher_hub.ANNOUNCEMENTS
+        if ann.status == "published"
+    ]
+
     return {
         "teacher": {
             "id": teacher["id"],
@@ -167,7 +180,7 @@ async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_g
         },
         "assigned_classes": teacher["assigned_classes"],
         "assigned_students_count": len(assigned_students),
-        "recent_announcements": _ANNOUNCEMENTS,
+        "recent_announcements": recent_announcements,
         "upcoming_events": upcoming_events,
         "quick_links": _QUICK_LINKS,
     }

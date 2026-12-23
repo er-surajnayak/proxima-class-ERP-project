@@ -398,14 +398,18 @@ export default function TeacherPortalPage() {
                         gap: "0.75rem",
                       }}
                     >
-                      {dashboard.quick_links.map((link) => (
+                      {dashboard.quick_links.map((link) => {
+                        const routeMap: Record<string, string> = {
+                          "Mark Attendance": "/attendance",
+                          "Enter Marks & Results": "/marks",
+                          "Upload Class Notes": "/materials",
+                          "Announcements & Hub": "/teacher-hub",
+                          "Academic Calendar": "/academic-calendar",
+                        };
+                        return (
                         <ClickableTile
                           key={link.label}
-                          href={
-                            link.label === "Academic Calendar"
-                              ? "/academic-calendar"
-                              : link.href
-                          }
+                          href={routeMap[link.label] || link.href}
                           style={{ background: "#f4f4f4", padding: "1rem" }}
                         >
                           <div
@@ -423,7 +427,8 @@ export default function TeacherPortalPage() {
                             {link.description}
                           </p>
                         </ClickableTile>
-                      ))}
+                        );
+                      })}
                     </div>
                   </Tile>
                 </Column>
