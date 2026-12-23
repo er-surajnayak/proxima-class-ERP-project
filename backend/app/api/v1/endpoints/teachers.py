@@ -178,11 +178,162 @@ async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_g
             "email": teacher["email"],
             "department": teacher["department"],
         },
-        "assigned_classes": teacher["assigned_classes"],
-        "assigned_students_count": len(assigned_students),
+        "assigned_classes": _list_teacher_classes(teacher["email"]),
+        "assigned_students_count": len(_list_teacher_students(teacher["email"])),
         "recent_announcements": recent_announcements,
         "upcoming_events": upcoming_events,
         "quick_links": _QUICK_LINKS,
+    }
+
+
+class CreateClassRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    subject: str = Field(..., min_length=2, max_length=100)
+    schedule: str = Field("", max_length=120)
+
+
+class AddStudentRequest(BaseModel):
+    class_id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=2, max_length=100)
+    roll_number: str = Field("", max_length=40)
+    email: str | None = None
+
+
+def _list_teacher_classes(teacher_email: str) -> list[dict[str, str]]:
+    from app.core.config import settings
+    from app.db.supabase import get_supabase_client
+
+    if settings.supabase_url and settings.supabase_key:
+        try:
+            res = (
+                get_supabase_client()
+                .table("classes")
+                .select("id, name, subject, schedule")
+                .eq("teacher_email", teacher_email.lower())
+                .order("created_at", desc=False)
+                .execute()
+            )
+            return list(res.data or [])
+        except Exception:
+            pass
+    return []
+
+
+def _list_teacher_students(teacher_email: str, class_id: str | None = None) -> list[dict[str, str]]:
+    from app.core.config import settings
+    from app.db.supabase import get_supabase_client
+
+    classes = _list_teacher_classes(teacher_email)
+    class_map = {c["id"]: c for c in classes}
+    if not class_map:
+        return []
+    target_ids = [class_id] if class_id and class_id in class_map else list(class_map.keys())
+    if settings.supabase_url and settings.supabase_key:
+        try:
+            res = (
+                get_supabase_client()
+                .table("class_students")
+                .select("id, class_id, name, roll_number, email, attendance")
+                .in_("class_id", target_ids)
+                .order("created_at", desc=False)
+                .execute()
+            )
+            rows = []
+            for r in res.data or []:
+                cls = class_map.get(r["class_id"], {})
+                rows.append(
+                    {
+                        "id": r["id"],
+                        "name": r["name"],
+                        "class_id": r["class_id"],
+                        "class_name": cls.get("name", r["class_id"]),
+                        "subject": cls.get("subject", ""),
+                        "roll_number": r.get("roll_number") or "",
+                        "email": r.get("email") or "",
+                        "attendance": r.get("attendance") or "0%",
+                    }
+                )
+            return rows
+        except Exception:
+            pass
+    return []
+
+
+@router.get("/classes")
+async def get_teacher_classes(
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, Any]:
+    """List classes created by the authenticated teacher."""
+    _, teacher = session
+    return {"classes": _list_teacher_classes(teacher["email"])}
+
+
+@router.post("/classes", status_code=status.HTTP_201_CREATED)
+async def create_teacher_class(
+    payload: CreateClassRequest,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, str]:
+    """Create a new class owned by the authenticated teacher."""
+    from app.core.config import settings
+    from app.db.supabase import get_supabase_client
+
+    _, teacher = session
+    class_id = f"CLS-{secrets.token_hex(3).upper()}"
+    row = {
+        "id": class_id,
+        "name": payload.name.strip(),
+        "subject": payload.subject.strip(),
+        "schedule": payload.schedule.strip(),
+        "teacher_email": teacher["email"].lower(),
+    }
+    if settings.supabase_url and settings.supabase_key:
+        get_supabase_client().table("classes").insert(row).execute()
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "subject": row["subject"],
+        "schedule": row["schedule"],
+    }
+
+
+@router.post("/students", status_code=status.HTTP_201_CREATED)
+async def add_student_to_class(
+    payload: AddStudentRequest,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, str]:
+    """Add a student to one of the authenticated teacher's classes."""
+    from app.core.config import settings
+    from app.db.supabase import get_supabase_client
+
+    _, teacher = session
+    classes = _list_teacher_classes(teacher["email"])
+    cls = next((c for c in classes if c["id"] == payload.class_id), None)
+    if not cls:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Class not found or not assigned to you.",
+        )
+
+    student_id = f"STU-{secrets.token_hex(3).upper()}"
+    row = {
+        "id": student_id,
+        "class_id": cls["id"],
+        "name": payload.name.strip(),
+        "roll_number": payload.roll_number.strip(),
+        "email": (payload.email or "").strip() or None,
+        "attendance": "0%",
+    }
+    if settings.supabase_url and settings.supabase_key:
+        get_supabase_client().table("class_students").insert(row).execute()
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "class_id": cls["id"],
+        "class_name": cls["name"],
+        "subject": cls["subject"],
+        "roll_number": row["roll_number"],
+        "email": row["email"] or "",
+        "attendance": row["attendance"],
     }
 
 
@@ -193,7 +344,8 @@ async def get_assigned_students(
 ) -> dict[str, Any]:
     """FR-04: Return only students in classes assigned to the authenticated teacher."""
     _, teacher = session
-    assigned_class_ids = {cls["id"] for cls in teacher["assigned_classes"]}
+    classes = _list_teacher_classes(teacher["email"])
+    assigned_class_ids = {cls["id"] for cls in classes}
 
     if class_id and class_id not in assigned_class_ids:
         raise HTTPException(
@@ -201,11 +353,7 @@ async def get_assigned_students(
             detail="You are not assigned to this class.",
         )
 
-    students = [
-        s
-        for s in _STUDENTS_DB
-        if s["class_id"] in assigned_class_ids and (class_id is None or s["class_id"] == class_id)
-    ]
+    students = _list_teacher_students(teacher["email"], class_id=class_id)
     return {"students": students}
 
 

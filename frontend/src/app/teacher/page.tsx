@@ -14,6 +14,7 @@ import {
   HeaderGlobalBar,
   HeaderName,
   InlineNotification,
+  Modal,
   PasswordInput,
   Select,
   SelectItem,
@@ -132,6 +133,73 @@ export default function TeacherPortalPage() {
     kind: "success" | "error";
     text: string;
   } | null>(null);
+
+  const [classModalOpen, setClassModalOpen] = useState(false);
+  const [newClassName, setNewClassName] = useState("");
+  const [newClassSubject, setNewClassSubject] = useState("");
+  const [newClassSchedule, setNewClassSchedule] = useState("");
+
+  const [studentModalOpen, setStudentModalOpen] = useState(false);
+  const [newStudentClassId, setNewStudentClassId] = useState("");
+  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentRoll, setNewStudentRoll] = useState("");
+  const [newStudentEmail, setNewStudentEmail] = useState("");
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  const handleCreateClass = async () => {
+    if (!token || !newClassName.trim() || !newClassSubject.trim()) return;
+    setModalError(null);
+    const res = await fetch(`${API_BASE}/teachers/classes`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        name: newClassName.trim(),
+        subject: newClassSubject.trim(),
+        schedule: newClassSchedule.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setModalError(data.detail || "Failed to create class.");
+      return;
+    }
+    setNewClassName("");
+    setNewClassSubject("");
+    setNewClassSchedule("");
+    setClassModalOpen(false);
+    await loadTeacherData(token);
+  };
+
+  const handleAddStudent = async () => {
+    if (!token || !newStudentClassId || !newStudentName.trim()) return;
+    setModalError(null);
+    const res = await fetch(`${API_BASE}/teachers/students`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        class_id: newStudentClassId,
+        name: newStudentName.trim(),
+        roll_number: newStudentRoll.trim(),
+        email: newStudentEmail.trim() || null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setModalError(data.detail || "Failed to add student.");
+      return;
+    }
+    setNewStudentName("");
+    setNewStudentRoll("");
+    setNewStudentEmail("");
+    setStudentModalOpen(false);
+    await loadTeacherData(token);
+  };
 
   const loadTeacherData = async (authToken: string) => {
     const headers = { Authorization: `Bearer ${authToken}` };
@@ -356,36 +424,54 @@ export default function TeacherPortalPage() {
                       style={{
                         display: "flex",
                         alignItems: "center",
+                        justifyContent: "space-between",
                         gap: "0.5rem",
                         marginBottom: "1rem",
                       }}
                     >
-                      <Education size={20} />
-                      <h3>Assigned Classes &amp; Subjects</h3>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <Education size={20} />
+                        <h3>Assigned Classes &amp; Subjects</h3>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setModalError(null);
+                          setClassModalOpen(true);
+                        }}
+                      >
+                        + Create Class
+                      </Button>
                     </div>
                     <div style={{ display: "grid", gap: "0.75rem" }}>
-                      {dashboard.assigned_classes.map((cls) => (
-                        <Tile
-                          key={cls.id}
-                          style={{
-                            background: "#f4f4f4",
-                            padding: "1rem",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            gap: "0.5rem",
-                          }}
-                        >
-                          <div>
-                            <strong>{cls.name}</strong>
-                            <div style={{ fontSize: "0.875rem", color: "#525252" }}>
-                              {cls.schedule}
+                      {dashboard.assigned_classes.length === 0 ? (
+                        <div style={{ fontSize: "0.875rem", color: "#525252" }}>
+                          No classes created yet. Click &ldquo;+ Create Class&rdquo; to get started.
+                        </div>
+                      ) : (
+                        dashboard.assigned_classes.map((cls) => (
+                          <Tile
+                            key={cls.id}
+                            style={{
+                              background: "#f4f4f4",
+                              padding: "1rem",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: "0.5rem",
+                            }}
+                          >
+                            <div>
+                              <strong>{cls.name}</strong>
+                              <div style={{ fontSize: "0.875rem", color: "#525252" }}>
+                                {cls.schedule}
+                              </div>
                             </div>
-                          </div>
-                          <Tag type="blue">{cls.subject}</Tag>
-                        </Tile>
-                      ))}
+                            <Tag type="blue">{cls.subject}</Tag>
+                          </Tile>
+                        ))
+                      )}
                     </div>
                   </Tile>
 
@@ -518,7 +604,17 @@ export default function TeacherPortalPage() {
             {/* FR-04: Assigned Students */}
             <TabPanel>
               <div style={{ padding: "1rem 0" }}>
-                <div style={{ maxWidth: "20rem", marginBottom: "1rem" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-end",
+                    flexWrap: "wrap",
+                    gap: "1rem",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  <div style={{ maxWidth: "20rem", width: "100%" }}>
                   <Select
                     id="class-filter"
                     labelText="Filter by Assigned Class"
@@ -534,6 +630,18 @@ export default function TeacherPortalPage() {
                       />
                     ))}
                   </Select>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={dashboard.assigned_classes.length === 0}
+                    onClick={() => {
+                      setModalError(null);
+                      setNewStudentClassId(dashboard.assigned_classes[0]?.id || "");
+                      setStudentModalOpen(true);
+                    }}
+                  >
+                    + Add Student
+                  </Button>
                 </div>
 
                 <DataTable
@@ -682,6 +790,89 @@ export default function TeacherPortalPage() {
           </TabPanels>
         </Tabs>
       </div>
+
+      <Modal
+        open={classModalOpen}
+        modalHeading="Create Class"
+        primaryButtonText="Create Class"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setClassModalOpen(false)}
+        onRequestSubmit={handleCreateClass}
+      >
+        <div style={{ display: "grid", gap: "1rem" }}>
+          {modalError && (
+            <InlineNotification kind="error" title="Error" subtitle={modalError} lowContrast />
+          )}
+          <TextInput
+            id="new-class-name"
+            labelText="Class Name"
+            placeholder="e.g. Grade 10 - Section A"
+            value={newClassName}
+            onChange={(e) => setNewClassName(e.target.value)}
+          />
+          <TextInput
+            id="new-class-subject"
+            labelText="Subject"
+            placeholder="e.g. Mathematics"
+            value={newClassSubject}
+            onChange={(e) => setNewClassSubject(e.target.value)}
+          />
+          <TextInput
+            id="new-class-schedule"
+            labelText="Schedule (optional)"
+            placeholder="e.g. Mon, Wed, Fri · 09:00 AM"
+            value={newClassSchedule}
+            onChange={(e) => setNewClassSchedule(e.target.value)}
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        open={studentModalOpen}
+        modalHeading="Add Student to Class"
+        primaryButtonText="Add Student"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setStudentModalOpen(false)}
+        onRequestSubmit={handleAddStudent}
+      >
+        <div style={{ display: "grid", gap: "1rem" }}>
+          {modalError && (
+            <InlineNotification kind="error" title="Error" subtitle={modalError} lowContrast />
+          )}
+          <Select
+            id="new-student-class"
+            labelText="Class"
+            value={newStudentClassId}
+            onChange={(e) => setNewStudentClassId(e.target.value)}
+          >
+            {dashboard.assigned_classes.map((cls) => (
+              <SelectItem key={cls.id} value={cls.id} text={`${cls.name} (${cls.subject})`} />
+            ))}
+          </Select>
+          <TextInput
+            id="new-student-name"
+            labelText="Student Name"
+            placeholder="e.g. Aarav Sharma"
+            value={newStudentName}
+            onChange={(e) => setNewStudentName(e.target.value)}
+          />
+          <TextInput
+            id="new-student-roll"
+            labelText="Roll Number (optional)"
+            placeholder="e.g. 10A-01"
+            value={newStudentRoll}
+            onChange={(e) => setNewStudentRoll(e.target.value)}
+          />
+          <TextInput
+            id="new-student-email"
+            labelText="Student Email (optional)"
+            placeholder="e.g. student@school.edu"
+            type="email"
+            value={newStudentEmail}
+            onChange={(e) => setNewStudentEmail(e.target.value)}
+          />
+        </div>
+      </Modal>
     </div>
   );
 }
