@@ -180,6 +180,17 @@ export default function ParentLoginDashboardPage() {
           </HeaderName>
           {parent && (
             <HeaderGlobalBar>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  paddingRight: "0.75rem",
+                }}
+              >
+                <Tag type="cool-gray" size="sm">
+                  {parent.email}
+                </Tag>
+              </div>
               <HeaderGlobalAction
                 aria-label="Sign out"
                 tooltipAlignment="end"
@@ -232,7 +243,8 @@ export default function ParentLoginDashboardPage() {
                               marginTop: "0.25rem",
                             }}
                           >
-                            {parent.email} · {parent.phone}
+                            Signed in as <strong>{parent.email}</strong>
+                            {parent.phone ? ` · ${parent.phone}` : ""}
                           </p>
                         </div>
                         <Button
