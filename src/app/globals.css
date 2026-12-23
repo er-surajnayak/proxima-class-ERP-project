@@ -1,0 +1,75 @@
+@import "@carbon/styles/css/styles.css";
+
+:root {
+  --cds-focus: #0f62fe;
+}
+
+body {
+  background-color: #f4f4f4;
+  color: #161616;
+  margin: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-main {
+  margin-top: 3rem;
+  min-height: calc(100vh - 3rem);
+  padding: 1.5rem;
+}
+
+@media (min-width: 66rem) {
+  .portal-main--with-sidenav {
+    margin-left: 16rem;
+  }
+}
+
+.portal-kpi-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.portal-two-col {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 66rem) {
+  .portal-two-col {
+    grid-template-columns: 7fr 5fr;
+  }
+  .portal-equal-col {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print,
+  .cds--header,
+  .cds--side-nav {
+    display: none !important;
+  }
+
+  .portal-main,
+  .portal-main--with-sidenav {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-sheet {
+    border: 1px solid #c6c6c6 !important;
+    box-shadow: none !important;
+  }
+}
+
