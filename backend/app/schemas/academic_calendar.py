@@ -26,6 +26,12 @@ class EventCategory(str, Enum):
     DUE_DATE = "due_date"
 
 
+class EventVisibility(str, Enum):
+    ALL = "all"
+    SPECIFIC = "specific"
+    SELF = "self"
+
+
 class CalendarEventBase(BaseModel):
     title: str = Field(..., min_length=2, max_length=120)
     description: str = ""
@@ -37,6 +43,9 @@ class CalendarEventBase(BaseModel):
     class_id: Optional[str] = Field(None, description="Required for class-level events")
     class_name: Optional[str] = None
     remind_before_hours: int = Field(24, ge=1, le=168)
+    visibility: EventVisibility = EventVisibility.ALL
+    target_teacher_email: Optional[str] = None
+    created_by_email: Optional[str] = None
 
 
 class CalendarEventCreate(CalendarEventBase):
@@ -53,6 +62,8 @@ class CalendarEventUpdate(BaseModel):
     class_id: Optional[str] = None
     class_name: Optional[str] = None
     remind_before_hours: Optional[int] = Field(None, ge=1, le=168)
+    visibility: Optional[EventVisibility] = None
+    target_teacher_email: Optional[str] = None
 
 
 class CalendarEventOut(CalendarEventBase):

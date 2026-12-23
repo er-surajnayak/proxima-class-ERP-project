@@ -10,6 +10,7 @@ from app.schemas.academic_calendar import (
     CalendarEventUpdate,
     EventCategory,
     EventScope,
+    EventVisibility,
     ReminderOut,
     TimetableSlotOut,
     UserRole,
@@ -42,16 +43,34 @@ def _row_to_event(row: dict) -> CalendarEventOut:
         class_id=row.get("class_id"),
         class_name=row.get("class_name"),
         remind_before_hours=row.get("remind_before_hours", 24),
+        visibility=EventVisibility(row.get("visibility") or "all"),
+        target_teacher_email=row.get("target_teacher_email"),
+        created_by_email=row.get("created_by_email"),
         created_by_role=UserRole(row.get("created_by_role", "teacher")),
         visible_to_students_parents=row.get("visible_to_students_parents", True),
         updated_at=row.get("updated_at") or datetime.now(timezone.utc),
     )
 
 
+def _visible_to_teacher(event: CalendarEventOut, teacher_email: str) -> bool:
+    email = teacher_email.strip().lower()
+    if event.visibility == EventVisibility.ALL:
+        return True
+    if event.visibility == EventVisibility.SELF:
+        return (event.created_by_email or "").lower() == email
+    if event.visibility == EventVisibility.SPECIFIC:
+        return (
+            (event.target_teacher_email or "").lower() == email
+            or (event.created_by_email or "").lower() == email
+        )
+    return True
+
+
 def list_events(
     scope: Optional[EventScope] = None,
     category: Optional[EventCategory] = None,
     class_id: Optional[str] = None,
+    teacher_email: Optional[str] = None,
 ) -> list[CalendarEventOut]:
     if _supabase_enabled():
         try:
@@ -72,6 +91,8 @@ def list_events(
             for e in results
             if e.scope == EventScope.INSTITUTION or e.class_id == class_id
         ]
+    if teacher_email:
+        results = [e for e in results if _visible_to_teacher(e, teacher_email)]
     return sorted(results, key=lambda e: e.start_date)
 
 
@@ -81,7 +102,7 @@ def create_event(payload: CalendarEventCreate, role: UserRole) -> CalendarEventO
         id=f"{payload.scope.value}-{uuid4().hex[:8]}",
         **payload.model_dump(),
         created_by_role=role,
-        visible_to_students_parents=True,
+        visible_to_students_parents=payload.visibility == EventVisibility.ALL,
         updated_at=now,
     )
     if _supabase_enabled():
@@ -98,6 +119,9 @@ def create_event(payload: CalendarEventCreate, role: UserRole) -> CalendarEventO
                 "class_id": event.class_id,
                 "class_name": event.class_name,
                 "remind_before_hours": event.remind_before_hours,
+                "visibility": event.visibility.value,
+                "target_teacher_email": event.target_teacher_email,
+                "created_by_email": event.created_by_email,
                 "created_by_role": event.created_by_role.value,
                 "visible_to_students_parents": event.visible_to_students_parents,
                 "updated_at": now.isoformat(),

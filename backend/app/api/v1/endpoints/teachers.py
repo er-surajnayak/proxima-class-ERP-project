@@ -14,45 +14,10 @@ def _hash_password(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
-# In-memory teacher store for local/demo execution (isolated per teacher for FR-04)
-_TEACHERS_DB: dict[str, dict[str, Any]] = {
-    "zayed@proximaclass.edu": {
-        "id": "TCH-101",
-        "name": "Zayed Mansoor",
-        "email": "zayed@proximaclass.edu",
-        "password_hash": _hash_password("Teacher@123"),
-        "department": "Computer Science & Mathematics",
-        "phone": "+91 98765 43210",
-        "office_room": "Block B - 204",
-        "bio": "Senior faculty focusing on Data Structures, Algorithms, and Applied Math.",
-        "assigned_classes": [
-            {"id": "CLS-10A", "name": "Grade 10 - Section A", "subject": "Mathematics", "schedule": "Mon, Wed, Fri · 09:00 AM"},
-            {"id": "CLS-12B", "name": "Grade 12 - Section B", "subject": "Computer Science", "schedule": "Tue, Thu · 11:00 AM"},
-        ],
-    },
-    "ananya@proximaclass.edu": {
-        "id": "TCH-102",
-        "name": "Ananya Rao",
-        "email": "ananya@proximaclass.edu",
-        "password_hash": _hash_password("Teacher@123"),
-        "department": "Physics",
-        "phone": "+91 91234 56789",
-        "office_room": "Block A - 108",
-        "bio": "Physics instructor specializing in Mechanics and Electromagnetism.",
-        "assigned_classes": [
-            {"id": "CLS-11A", "name": "Grade 11 - Section A", "subject": "Physics", "schedule": "Mon, Wed · 10:30 AM"},
-        ],
-    },
-}
+# Dynamic teacher store populated from authenticated Supabase users (no hardcoded dummy data)
+_TEACHERS_DB: dict[str, dict[str, Any]] = {}
 
-_STUDENTS_DB: list[dict[str, str]] = [
-    {"id": "STU-001", "name": "Aarav Sharma", "class_id": "CLS-10A", "class_name": "Grade 10 - Section A", "subject": "Mathematics", "attendance": "96%"},
-    {"id": "STU-002", "name": "Diya Patel", "class_id": "CLS-10A", "class_name": "Grade 10 - Section A", "subject": "Mathematics", "attendance": "92%"},
-    {"id": "STU-003", "name": "Kabir Verma", "class_id": "CLS-12B", "class_name": "Grade 12 - Section B", "subject": "Computer Science", "attendance": "89%"},
-    {"id": "STU-004", "name": "Meera Nair", "class_id": "CLS-12B", "class_name": "Grade 12 - Section B", "subject": "Computer Science", "attendance": "98%"},
-    {"id": "STU-005", "name": "Rohan Iyer", "class_id": "CLS-11A", "class_name": "Grade 11 - Section A", "subject": "Physics", "attendance": "94%"},
-    {"id": "STU-006", "name": "Sana Khan", "class_id": "CLS-11A", "class_name": "Grade 11 - Section A", "subject": "Physics", "attendance": "91%"},
-]
+_STUDENTS_DB: list[dict[str, str]] = []
 
 _ANNOUNCEMENTS: list[dict[str, str]] = []
 
@@ -181,7 +146,7 @@ async def get_teacher_dashboard(session: tuple[str, dict[str, Any]] = Depends(_g
     assigned_class_ids = {cls["id"] for cls in teacher["assigned_classes"]}
     assigned_students = [s for s in _STUDENTS_DB if s["class_id"] in assigned_class_ids]
 
-    calendar_events = calendar_store.list_events()
+    calendar_events = calendar_store.list_events(teacher_email=teacher["email"])
     upcoming_events = [
         {
             "id": ev.id,

@@ -38,6 +38,7 @@ import {
   CalendarEventInput,
   EventCategory,
   EventScope,
+  EventVisibility,
   ReminderItem,
   TimetableSlot,
   UserRole,
@@ -57,12 +58,14 @@ const EMPTY_FORM: CalendarEventInput = {
   description: "",
   category: "test",
   scope: "class",
-  start_date: "2026-12-20",
+  start_date: "2026-12-23",
   end_date: "",
   start_time: "09:00",
   class_id: "10A",
   class_name: "Grade 10 - Section A",
   remind_before_hours: 24,
+  visibility: "all",
+  target_teacher_email: "",
 };
 
 export default function AcademicCalendarPage() {
@@ -114,10 +117,7 @@ export default function AcademicCalendarPage() {
     return null;
   }
 
-  const canModifyEvent = (ev: CalendarEvent) => {
-    if (ev.scope === "institution") {
-      return role === "admin" || role === "principal";
-    }
+  const canModifyEvent = (_ev?: CalendarEvent) => {
     return role === "teacher" || role === "admin" || role === "principal";
   };
 
@@ -143,6 +143,8 @@ export default function AcademicCalendarPage() {
       class_id: ev.class_id || "10A",
       class_name: ev.class_name || "Grade 10 - Section A",
       remind_before_hours: ev.remind_before_hours,
+      visibility: ev.visibility || "all",
+      target_teacher_email: ev.target_teacher_email || "",
     });
     setModalOpen(true);
   };
@@ -497,11 +499,11 @@ export default function AcademicCalendarPage() {
                 id="ev-scope"
                 labelText="Scope"
                 value={form.scope}
-                disabled={!!editingId || (role !== "admin" && role !== "principal")}
+                disabled={!!editingId || (role !== "teacher" && role !== "admin" && role !== "principal")}
                 onChange={(e) => setForm({ ...form, scope: e.target.value as EventScope })}
               >
-                <SelectItem value="class" text="Class-level (Students & Parents)" />
-                <SelectItem value="institution" text="Institution-wide (Authorized only)" />
+                <SelectItem value="class" text="Class-level" />
+                <SelectItem value="institution" text="Institution-wide" />
               </Select>
               <Select
                 id="ev-category"
@@ -561,6 +563,35 @@ export default function AcademicCalendarPage() {
                 setForm({ ...form, remind_before_hours: Number(value) || 24 })
               }
             />
+            <div style={{ display: "grid", gridTemplateColumns: form.visibility === "specific" ? "1fr 1fr" : "1fr", gap: "1rem" }}>
+              <Select
+                id="ev-visibility"
+                labelText="Reflect on Dashboard For"
+                value={form.visibility || "all"}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    visibility: e.target.value as EventVisibility,
+                  })
+                }
+              >
+                <SelectItem value="all" text="All Teachers" />
+                <SelectItem value="specific" text="Specific Teacher" />
+                <SelectItem value="self" text="Only Me (Private)" />
+              </Select>
+              {form.visibility === "specific" && (
+                <TextInput
+                  id="ev-target-teacher"
+                  labelText="Target Teacher Email"
+                  placeholder="teacher@proximaclass.edu"
+                  type="email"
+                  value={form.target_teacher_email || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, target_teacher_email: e.target.value })
+                  }
+                />
+              )}
+            </div>
           </div>
         </Modal>
       </main>

@@ -4,6 +4,7 @@ import "@carbon/styles/css/styles.css";
 import React, { useEffect, useState } from "react";
 import {
   Button,
+  ClickableTile,
   Column,
   DataTable,
   Form,
@@ -398,8 +399,9 @@ export default function TeacherPortalPage() {
                       }}
                     >
                       {dashboard.quick_links.map((link) => (
-                        <Tile
+                        <ClickableTile
                           key={link.label}
+                          href={link.href}
                           style={{ background: "#f4f4f4", padding: "1rem" }}
                         >
                           <div
@@ -416,7 +418,7 @@ export default function TeacherPortalPage() {
                           <p style={{ fontSize: "0.8125rem", color: "#525252" }}>
                             {link.description}
                           </p>
-                        </Tile>
+                        </ClickableTile>
                       ))}
                     </div>
                   </Tile>

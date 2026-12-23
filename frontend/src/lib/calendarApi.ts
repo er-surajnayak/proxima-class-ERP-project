@@ -1,6 +1,7 @@
 export type UserRole = "teacher" | "admin" | "principal" | "student" | "parent";
 export type EventScope = "institution" | "class";
 export type EventCategory = "term" | "holiday" | "exam" | "event" | "test" | "due_date";
+export type EventVisibility = "all" | "specific" | "self";
 
 export interface CalendarEvent {
   id: string;
@@ -14,6 +15,9 @@ export interface CalendarEvent {
   class_id?: string | null;
   class_name?: string | null;
   remind_before_hours: number;
+  visibility: EventVisibility;
+  target_teacher_email?: string | null;
+  created_by_email?: string | null;
   created_by_role: UserRole;
   visible_to_students_parents: boolean;
   updated_at: string;
@@ -30,6 +34,8 @@ export interface CalendarEventInput {
   class_id?: string | null;
   class_name?: string | null;
   remind_before_hours: number;
+  visibility?: EventVisibility;
+  target_teacher_email?: string | null;
 }
 
 export interface TimetableSlot {
@@ -61,10 +67,15 @@ export interface ReminderItem {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const token =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem("teacher_token")
+      : null;
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options?.headers || {}),
     },
   });
