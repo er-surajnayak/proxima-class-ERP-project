@@ -573,7 +573,7 @@ class StudentPortalService:
         )
 
     def verify_token(self, token: str) -> StudentProfile:
-        """Decode and validate a student bearer token."""
+        """Decode and validate a student bearer token (local HS256 or Supabase JWT)."""
         try:
             payload = jwt.decode(token, _get_jwt_secret(), algorithms=["HS256"])
         except jwt.ExpiredSignatureError as exc:
@@ -582,6 +582,40 @@ class StudentPortalService:
                 detail="Your student session has expired. Please sign in again.",
             ) from exc
         except jwt.PyJWTError as exc:
+            # Fallback: verify real Supabase JWT for signed-up/logged-in students
+            from app.core.config import settings
+            from app.db.supabase import get_supabase_client
+
+            if settings.supabase_url and settings.supabase_key:
+                try:
+                    supabase = get_supabase_client()
+                    user_res = supabase.auth.get_user(token)
+                    user = user_res.user if user_res else None
+                    if user and user.email:
+                        student_id = f"STU-{user.id[:8].upper()}"
+                        if student_id not in self._records and self._records:
+                            import copy
+
+                            template = next(iter(self._records.values()))
+                            cloned = copy.deepcopy(template)
+                            user_meta = user.user_metadata or {}
+                            full_name = str(
+                                user_meta.get("full_name")
+                                or user.email.split("@")[0].replace(".", " ").title()
+                            )
+                            cloned.profile = cloned.profile.model_copy(
+                                update={
+                                    "id": student_id,
+                                    "full_name": full_name,
+                                    "email": user.email.lower(),
+                                }
+                            )
+                            self._records[student_id] = cloned
+                        if student_id in self._records:
+                            return self._records[student_id].profile
+                except Exception:
+                    pass
+
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid student authentication token.",
