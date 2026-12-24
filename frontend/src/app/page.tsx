@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeSignIn } from "@/modules/notes/components/HomeSignIn";
 
 const portals = [
   {
@@ -26,6 +27,9 @@ const portals = [
 export default function Home() {
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center px-6 py-16">
+      <div className="absolute top-6 right-6">
+        <HomeSignIn />
+      </div>
       <h1 className="text-4xl font-bold tracking-tight">Proxima Class ERP</h1>
       <p className="mt-3 text-neutral-600 dark:text-neutral-400">
         Select a portal to continue.
