@@ -11,7 +11,7 @@ export default function ParentMarksPage() {
   const [wardId, setWardId] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
   useEffect(() => {
-    if (!getToken("parent")) { queueMicrotask(() => setProfileError("Please sign in first, then open this module from your portal.")); return; }
+    if (!getToken("parent")) { window.location.replace("/login"); return; }
     apiJson<ParentProfile>("/parents/me", "parent")
       .then((p) => { setWards(p.students); if (p.students[0]) setWardId(p.students[0].id); })
       .catch((e: unknown) => setProfileError(e instanceof Error ? e.message : "Could not load your profile."));

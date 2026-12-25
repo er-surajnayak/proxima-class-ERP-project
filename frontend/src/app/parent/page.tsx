@@ -3,6 +3,7 @@
 import "@carbon/styles/css/styles.css";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Button,
   Checkbox,
@@ -91,6 +92,7 @@ export default function ParentLoginDashboardPage() {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [parent, setParent] = useState<ParentProfile | null>(null);
@@ -99,7 +101,7 @@ export default function ParentLoginDashboardPage() {
     const token =
       localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
     if (!token) {
-      setCheckingSession(false);
+      router.replace("/login");
       return;
     }
 
@@ -114,6 +116,7 @@ export default function ParentLoginDashboardPage() {
       .catch(() => {
         localStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(TOKEN_KEY);
+        router.replace("/login");
       })
       .finally(() => setCheckingSession(false));
   }, []);
@@ -166,6 +169,7 @@ export default function ParentLoginDashboardPage() {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
     setParent(null);
+    router.replace("/login");
   }
 
   return (
@@ -351,21 +355,8 @@ export default function ParentLoginDashboardPage() {
               </>
             ) : (
               <Column lg={16} md={8} sm={4}>
-                <Tile style={{ padding: "2rem", maxWidth: "28rem", margin: "4rem auto" }}>
-                  <Stack gap={4}>
-                    <h2 style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-                      Please sign in
-                    </h2>
-                    <p style={{ color: "var(--cds-text-secondary)" }}>
-                      Use the unified Sign in / Sign up page to access your
-                      Parent Portal.
-                    </p>
-                    <div>
-                      <Button href="/login" kind="primary" renderIcon={Login}>
-                        Go to Sign in
-                      </Button>
-                    </div>
-                  </Stack>
+                <Tile style={{ padding: "2rem" }}>
+                  <InlineLoading description="Loading your Parent Portal..." />
                 </Tile>
               </Column>
             )}
