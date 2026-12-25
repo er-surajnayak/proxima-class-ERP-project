@@ -7,7 +7,9 @@ import {
   Content,
   Grid,
   Header,
+  HeaderMenuItem,
   HeaderName,
+  HeaderNavigation,
   InlineNotification,
   NumberInput,
   Select,
@@ -29,6 +31,7 @@ import {
   Tile,
 } from "@carbon/react";
 import {
+  ArrowLeft,
   CheckmarkFilled,
   DocumentDownload,
   Locked,
@@ -242,15 +245,25 @@ export default function MarksResultsDashboard() {
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#f4f4f4" }}>
       <Header aria-label="Proxima Class ERP">
-        <HeaderName href="#" prefix="Proxima">
+        <HeaderName href="/teacher" prefix="Proxima">
           Class ERP — Marks &amp; Results
         </HeaderName>
+        <HeaderNavigation aria-label="Teacher navigation">
+          <HeaderMenuItem href="/teacher">Dashboard</HeaderMenuItem>
+          <HeaderMenuItem href="/attendance">Attendance</HeaderMenuItem>
+          <HeaderMenuItem href="/materials">Materials</HeaderMenuItem>
+          <HeaderMenuItem href="/teacher-hub">Teacher Hub</HeaderMenuItem>
+          <HeaderMenuItem href="/">Home</HeaderMenuItem>
+        </HeaderNavigation>
       </Header>
 
       <Content style={{ paddingTop: "4.5rem", paddingBottom: "3rem" }}>
         <Grid>
           <Column lg={16} md={8} sm={4}>
             <div style={{ marginBottom: "1.5rem" }}>
+              <Button kind="secondary" size="sm" renderIcon={ArrowLeft} href="/teacher" style={{ marginBottom: "0.75rem" }}>
+                Back to Teacher Dashboard
+              </Button>
               <h1 style={{ fontSize: "1.75rem", fontWeight: 400, marginBottom: "0.25rem" }}>
                 3.4 Marks &amp; Results Management
               </h1>

@@ -147,7 +147,7 @@ export function StudentPortalClient() {
             Use the unified Sign in / Sign up page to access your Student Portal.
           </p>
           <Link
-            href="/"
+            href="/login"
             style={{
               display: "inline-block",
               background: "#0f62fe",

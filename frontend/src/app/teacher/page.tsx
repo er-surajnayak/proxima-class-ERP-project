@@ -358,7 +358,7 @@ export default function TeacherPortalPage() {
               style={{ marginBottom: "1rem" }}
             />
           )}
-          <Button href="/" kind="primary">
+          <Button href="/login" kind="primary">
             Go to Sign in
           </Button>
         </Tile>

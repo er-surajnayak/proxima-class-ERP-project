@@ -361,7 +361,7 @@ export default function ParentLoginDashboardPage() {
                       Parent Portal.
                     </p>
                     <div>
-                      <Button href="/" kind="primary" renderIcon={Login}>
+                      <Button href="/login" kind="primary" renderIcon={Login}>
                         Go to Sign in
                       </Button>
                     </div>
