@@ -51,11 +51,7 @@ interface ParentProfile {
   students: StudentSummary[];
 }
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-)
-  .replace(/\/api\/v1\/?$/, "")
-  .replace(/\/$/, "");
+import { API_BASE } from "@/lib/api";
 
 const TOKEN_KEY = "proxima_parent_token";
 
@@ -65,30 +61,28 @@ const PARENT_MODULES = [
     description: "Daily attendance records and absence alerts.",
     icon: Calendar,
     tag: "P-Attendance",
+    href: "/parent/attendance",
   },
   {
     title: "Marks & Progress",
     description: "Subject-wise exam scores and term report cards.",
     icon: Education,
     tag: "P-Marks",
+    href: "/parent/marks",
   },
   {
     title: "Student Profile",
     description: "Academic profile, class details, and roll numbers.",
     icon: UserAvatar,
     tag: "P-Student",
+    href: "#linked-students",
   },
   {
     title: "Teacher Chatbox",
     description: "Direct messaging with class and subject teachers.",
     icon: Chat,
     tag: "P-Chatbox",
-  },
-  {
-    title: "View-Only Access",
-    description: "Read-only academic circulars and fee statements.",
-    icon: View,
-    tag: "P-View-Only",
+    href: "/parent/chatbox",
   },
 ];
 
@@ -109,7 +103,7 @@ export default function ParentLoginDashboardPage() {
       return;
     }
 
-    fetch(`${API_BASE}/api/v1/parents/me`, {
+    fetch(`${API_BASE}/parents/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (res) => {
@@ -130,7 +124,7 @@ export default function ParentLoginDashboardPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/parents/login`, {
+      const res = await fetch(`${API_BASE}/parents/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -165,7 +159,7 @@ export default function ParentLoginDashboardPage() {
 
   async function handleLogout() {
     try {
-      await fetch(`${API_BASE}/api/v1/parents/logout`, { method: "POST" });
+      await fetch(`${API_BASE}/parents/logout`, { method: "POST" });
     } catch {
       // Ignore network errors on logout
     }
@@ -220,6 +214,9 @@ export default function ParentLoginDashboardPage() {
                           <Tag type="blue" size="sm">
                             Parent Account
                           </Tag>
+                          <Tag type="green" size="sm">
+                            Signed in as {parent.email}
+                          </Tag>
                           <h1
                             style={{
                               fontSize: "1.75rem",
@@ -252,6 +249,7 @@ export default function ParentLoginDashboardPage() {
 
                 <Column lg={16} md={8} sm={4} style={{ marginBottom: "1.5rem" }}>
                   <h2
+                    id="linked-students"
                     style={{
                       fontSize: "1.125rem",
                       fontWeight: 600,
@@ -260,6 +258,12 @@ export default function ParentLoginDashboardPage() {
                   >
                     Linked Students
                   </h2>
+                  {parent.students.length === 0 && (
+                    <Tile style={{ padding: "1.25rem", marginBottom: "1rem" }}>
+                      No student is linked to this parent account yet. Ask the
+                      school office to link your ward, then sign in again.
+                    </Tile>
+                  )}
                   <Grid narrow>
                     {parent.students.map((student) => (
                       <Column key={student.id} lg={8} md={4} sm={4}>
@@ -303,7 +307,7 @@ export default function ParentLoginDashboardPage() {
                       return (
                         <Column key={mod.title} lg={5} md={4} sm={4}>
                           <ClickableTile
-                            href="#parent-modules"
+                            href={mod.href}
                             style={{
                               padding: "1.25rem",
                               marginBottom: "1rem",

@@ -1,7 +1,8 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import Depends, APIRouter, HTTPException, Query
+from app.api.deps import require_teacher
 from fastapi.responses import Response
 
 from app.schemas.attendance import (
@@ -11,7 +12,7 @@ from app.schemas.attendance import (
 )
 from app.services.attendance_service import attendance_service
 
-router = APIRouter(prefix="/teachers/attendance", tags=["teachers-attendance"])
+router = APIRouter(prefix="/teachers/attendance", tags=["teachers-attendance"], dependencies=[Depends(require_teacher)])
 
 
 @router.get("/classes")

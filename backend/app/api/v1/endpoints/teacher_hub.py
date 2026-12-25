@@ -2,10 +2,11 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException
+from app.api.deps import require_teacher
 from pydantic import BaseModel, Field
 
-router = APIRouter(prefix="/teacher-hub", tags=["Teacher Hub"])
+router = APIRouter(prefix="/teacher-hub", tags=["Teacher Hub"], dependencies=[Depends(require_teacher)])
 
 
 # ---------------------------------------------------------------------------

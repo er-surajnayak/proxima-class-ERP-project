@@ -1,6 +1,7 @@
 from typing import Optional
-from fastapi import APIRouter, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
+from app.api.deps import require_teacher
 from app.core.config import settings
 from app.db.supabase import get_supabase_client
 from app.schemas.academic_calendar import (
@@ -62,11 +63,11 @@ async def get_calendar_events(
 @router.post("/events", response_model=CalendarEventOut, status_code=status.HTTP_201_CREATED)
 async def create_calendar_event(
     payload: CalendarEventCreate,
-    x_user_role: UserRole = Header(UserRole.TEACHER, alias="X-User-Role"),
+    teacher: dict = Depends(require_teacher),
     authorization: Optional[str] = Header(default=None),
 ) -> CalendarEventOut:
     """Create a calendar event with visibility targeting (all, specific teacher, or self)."""
-    _ensure_can_modify(x_user_role)
+    _ensure_can_modify(UserRole.TEACHER)
     if payload.scope == EventScope.CLASS and not payload.class_id:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -77,24 +78,24 @@ async def create_calendar_event(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="target_teacher_email is required when visibility is set to specific.",
         )
-    creator_email = payload.created_by_email or _resolve_email_from_auth(authorization)
+    creator_email = payload.created_by_email or teacher.get("email") or _resolve_email_from_auth(authorization)
     if creator_email:
         payload = payload.model_copy(update={"created_by_email": creator_email.strip().lower()})
     if payload.target_teacher_email:
         payload = payload.model_copy(
             update={"target_teacher_email": payload.target_teacher_email.strip().lower()}
         )
-    return calendar_store.create_event(payload, x_user_role)
+    return calendar_store.create_event(payload, UserRole.TEACHER)
 
 
 @router.patch("/events/{event_id}", response_model=CalendarEventOut)
 async def update_calendar_event(
     event_id: str,
     payload: CalendarEventUpdate,
-    x_user_role: UserRole = Header(UserRole.TEACHER, alias="X-User-Role"),
+    teacher: dict = Depends(require_teacher),
 ) -> CalendarEventOut:
     """Edit an existing calendar event."""
-    _ensure_can_modify(x_user_role)
+    _ensure_can_modify(UserRole.TEACHER)
     existing = calendar_store.get_event(event_id)
     if not existing:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
@@ -107,10 +108,10 @@ async def update_calendar_event(
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_calendar_event(
     event_id: str,
-    x_user_role: UserRole = Header(UserRole.TEACHER, alias="X-User-Role"),
+    teacher: dict = Depends(require_teacher),
 ) -> None:
     """Delete a calendar event."""
-    _ensure_can_modify(x_user_role)
+    _ensure_can_modify(UserRole.TEACHER)
     existing = calendar_store.get_event(event_id)
     if not existing:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")

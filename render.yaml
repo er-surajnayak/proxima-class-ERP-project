@@ -17,3 +17,7 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: AUTH_SECRET
+        sync: false
+      - key: DEMO_AUTH_ENABLED
+        value: "true"

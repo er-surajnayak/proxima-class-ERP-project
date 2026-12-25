@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_key: str = ""
     max_upload_size_mb: int = 10
+    # Demo accounts are for the class showcase. Set DEMO_AUTH_ENABLED=false
+    # (and AUTH_SECRET to a long random value) for a real deployment.
+    demo_auth_enabled: bool = True
+    auth_secret: str = ""
     allowed_material_extensions: tuple[str, ...] = (
         ".pdf",
         ".ppt",

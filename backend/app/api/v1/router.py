@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     academic_calendar,
     attendance,
     auth,
+    chatbox,
     health,
     marks,
     materials,
@@ -24,3 +25,4 @@ api_router.include_router(attendance.router)
 api_router.include_router(marks.router)
 api_router.include_router(teacher_hub.router)
 api_router.include_router(materials.router)
+api_router.include_router(chatbox.router)

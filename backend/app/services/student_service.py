@@ -553,7 +553,11 @@ class StudentPortalService:
                 pass
 
         record = self._find_local_record(identifier)
-        if record is None or not _verify_password(password, record.password_hash):
+        if (
+            not settings.demo_auth_enabled
+            or record is None
+            or not _verify_password(password, record.password_hash)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid student ID/email or password.",

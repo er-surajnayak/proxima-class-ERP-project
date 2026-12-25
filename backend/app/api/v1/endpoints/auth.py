@@ -5,7 +5,11 @@ import secrets
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.api.v1.endpoints.parents import DEMO_PARENT, _encode_dev_token
+from app.api.v1.endpoints.parents import (
+    DEMO_PARENT_EMAIL,
+    DEMO_PARENT_PASSWORD,
+    issue_parent_token,
+)
 from app.api.v1.endpoints.teachers import (
     _ACTIVE_SESSIONS,
     _TEACHERS_DB,
@@ -82,7 +86,7 @@ async def unified_login(payload: UnifiedLoginRequest) -> UnifiedLoginResponse:
             pass
 
     # 2. Local/demo fallback for teachers
-    teacher = _TEACHERS_DB.get(identifier)
+    teacher = _TEACHERS_DB.get(identifier) if settings.demo_auth_enabled else None
     if teacher and teacher["password_hash"] == _hash_password(password):
         token = secrets.token_urlsafe(32)
         _ACTIVE_SESSIONS[token] = identifier
@@ -94,6 +98,8 @@ async def unified_login(payload: UnifiedLoginRequest) -> UnifiedLoginResponse:
 
     # 3. Local/demo fallback for students
     try:
+        if not settings.demo_auth_enabled:
+            raise HTTPException(status_code=401, detail="demo auth disabled")
         student_res = student_service.login(
             identifier=identifier,
             password=password,
@@ -107,11 +113,13 @@ async def unified_login(payload: UnifiedLoginRequest) -> UnifiedLoginResponse:
     except HTTPException:
         pass
 
-    # 4. Local/demo fallback for parents
-    if identifier == DEMO_PARENT.email or (
-        identifier.endswith("@proximaclass.edu") and "parent" in identifier
+    # 4. Local/demo fallback for parents (password always checked)
+    if (
+        settings.demo_auth_enabled
+        and identifier == DEMO_PARENT_EMAIL
+        and secrets.compare_digest(password, DEMO_PARENT_PASSWORD)
     ):
-        token = _encode_dev_token(identifier)
+        token = issue_parent_token(identifier, payload.remember_me)
         return UnifiedLoginResponse(
             access_token=token,
             role="parent",

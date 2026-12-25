@@ -6,10 +6,11 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from app.api.deps import require_teacher, require_teacher_or_student
 from app.core.config import settings
 
 router = APIRouter(prefix="/materials", tags=["materials"])
@@ -115,6 +116,7 @@ async def get_material_settings() -> dict:
 
 @router.get("", response_model=list[MaterialOut])
 async def list_materials(
+    identity: tuple = Depends(require_teacher_or_student),
     role: Literal["teacher", "student"] = Query("teacher"),
     class_name: Optional[str] = Query(None),
     subject: Optional[str] = Query(None),
@@ -127,7 +129,8 @@ async def list_materials(
     """List materials with teacher/student visibility and FR-08 organization/search."""
     items = _load_materials()
 
-    if role == "student":
+    # Students only ever see published materials, whatever they ask for.
+    if identity[0] == "student" or role == "student":
         items = [m for m in items if m.get("is_published")]
 
     if class_name:
@@ -168,6 +171,7 @@ async def upload_material(
     is_published: bool = Form(False),
     teacher_id: str = Form("teacher-1"),
     file: UploadFile = File(...),
+    teacher: dict = Depends(require_teacher),
 ) -> dict:
     """FR-05: Upload PDF, PPT, DOC, or image file with metadata and settings validation."""
     file_name, file_ext, file_size, content_type, stored_name = await _validate_and_save_file(file)
@@ -206,6 +210,7 @@ async def update_material(
     chapter: Optional[str] = Form(None),
     material_date: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
+    teacher: dict = Depends(require_teacher),
 ) -> dict:
     """FR-06: Edit metadata and/or replace the attached study material file."""
     items = _load_materials()
@@ -243,7 +248,7 @@ async def update_material(
 
 
 @router.patch("/{material_id}/visibility", response_model=MaterialOut)
-async def set_material_visibility(material_id: str, payload: VisibilityUpdate) -> dict:
+async def set_material_visibility(material_id: str, payload: VisibilityUpdate, teacher: dict = Depends(require_teacher)) -> dict:
     """FR-07: Publish or hide a material."""
     items = _load_materials()
     idx = next((i for i, m in enumerate(items) if m["id"] == material_id), None)
@@ -257,7 +262,7 @@ async def set_material_visibility(material_id: str, payload: VisibilityUpdate) -
 
 
 @router.delete("/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_material(material_id: str) -> None:
+async def delete_material(material_id: str, teacher: dict = Depends(require_teacher)) -> None:
     """FR-06: Delete a material and its stored file."""
     items = _load_materials()
     idx = next((i for i, m in enumerate(items) if m["id"] == material_id), None)
@@ -272,6 +277,7 @@ async def delete_material(material_id: str) -> None:
 @router.get("/{material_id}/download")
 async def download_material(
     material_id: str,
+    identity: tuple = Depends(require_teacher_or_student),
     role: Literal["teacher", "student"] = Query("teacher"),
 ) -> FileResponse:
     """Download/preview a material file (hidden materials are blocked for students)."""
@@ -279,7 +285,7 @@ async def download_material(
     item = next((m for m in items if m["id"] == material_id), None)
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Material not found.")
-    if role == "student" and not item.get("is_published"):
+    if (identity[0] == "student" or role == "student") and not item.get("is_published"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Material is not published.")
 
     file_path = UPLOAD_DIR / item["stored_name"]

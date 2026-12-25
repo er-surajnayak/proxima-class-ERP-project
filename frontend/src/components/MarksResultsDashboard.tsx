@@ -489,7 +489,7 @@ export default function MarksResultsDashboard() {
                           kind="primary"
                           renderIcon={DocumentDownload}
                           onClick={() =>
-                            window.open(marksApi.getReportCardPdfUrl(selectedStudentId), "_blank")
+                            void marksApi.downloadReportCardPdf(selectedStudentId)
                           }
                         >
                           Export Report Card (PDF)

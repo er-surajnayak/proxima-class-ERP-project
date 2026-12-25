@@ -39,8 +39,7 @@ import {
   ViewOff,
 } from "@carbon/icons-react";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+import { API_BASE, authFetch, downloadFile } from "@/lib/api";
 
 export interface MaterialItem {
   id: string;
@@ -135,7 +134,7 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
 
   const fetchSettings = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/materials/settings`);
+      const res = await authFetch(`${API_BASE}/materials/settings`, {}, mode);
       if (res.ok) {
         setSettings(await res.json());
       }
@@ -156,7 +155,7 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
       if (dateTo) params.set("date_to", dateTo);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
 
-      const res = await fetch(`${API_BASE}/materials?${params.toString()}`);
+      const res = await authFetch(`${API_BASE}/materials?${params.toString()}`, {}, mode);
       if (!res.ok) {
         throw new Error(`Failed to load materials (${res.status})`);
       }
@@ -263,7 +262,7 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
         : `${API_BASE}/materials`;
       const method = editingItem ? "PATCH" : "POST";
 
-      const res = await fetch(url, { method, body: formData });
+      const res = await authFetch(url, { method, body: formData }, "teacher");
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.detail || `Request failed (${res.status})`);
@@ -286,11 +285,11 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
   const handleToggleVisibility = async (item: MaterialItem) => {
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/materials/${item.id}/visibility`, {
+      const res = await authFetch(`${API_BASE}/materials/${item.id}/visibility`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_published: !item.is_published }),
-      });
+      }, "teacher");
       if (!res.ok) {
         throw new Error("Failed to update visibility.");
       }
@@ -308,9 +307,9 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
   const handleDelete = async (item: MaterialItem) => {
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/materials/${item.id}`, {
+      const res = await authFetch(`${API_BASE}/materials/${item.id}`, {
         method: "DELETE",
-      });
+      }, "teacher");
       if (!res.ok) {
         throw new Error("Failed to delete material.");
       }
@@ -544,8 +543,13 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
                                         hasIconOnly
                                         renderIcon={Download}
                                         iconDescription="Download"
-                                        href={`${API_BASE}/materials/${item.id}/download?role=${mode}`}
-                                        target="_blank"
+                                        onClick={() =>
+                                          void downloadFile(
+                                            `/materials/${item.id}/download?role=${mode}`,
+                                            item.file_name,
+                                            mode
+                                          )
+                                        }
                                       />
                                       {isTeacher && (
                                         <>

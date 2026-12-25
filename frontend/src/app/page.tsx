@@ -19,8 +19,7 @@ import {
 } from "@carbon/react";
 import { Email, Login, UserFollow } from "@carbon/icons-react";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+import { API_BASE } from "@/lib/api";
 
 function storeRoleToken(role: string, token: string, rememberMe: boolean) {
   if (role === "teacher") {

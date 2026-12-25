@@ -29,6 +29,7 @@ _QUICK_LINKS: list[dict[str, str]] = [
     {"label": "Upload Class Notes", "href": "/materials", "description": "Share study materials"},
     {"label": "Announcements & Hub", "href": "/teacher-hub", "description": "Post announcements and review submissions"},
     {"label": "Academic Calendar", "href": "/academic-calendar", "description": "View term dates, holidays, and class events"},
+    {"label": "Parent Chatbox", "href": "/teacher/chatbox", "description": "Reply to parent messages"},
 ]
 
 # Active bearer tokens -> teacher email

@@ -269,6 +269,21 @@ export function StudentDashboard({
               {item.label}
             </SideNavLink>
           ))}
+          <SideNavLink renderIcon={CheckmarkFilled} as={Link} href="/student/attendance">
+            Attendance Report
+          </SideNavLink>
+          <SideNavLink renderIcon={Catalog} as={Link} href="/student/marks">
+            Marks &amp; Report Card
+          </SideNavLink>
+          <SideNavLink renderIcon={Calendar} as={Link} href="/student/timetable">
+            Timetable
+          </SideNavLink>
+          <SideNavLink renderIcon={Notification} as={Link} href="/student/notifications">
+            Notifications
+          </SideNavLink>
+          <SideNavLink renderIcon={Education} as={Link} href="/student/materials">
+            Study Materials
+          </SideNavLink>
           <SideNavLink renderIcon={Education} as={Link} href="/">
             Switch Portal
           </SideNavLink>
