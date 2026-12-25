@@ -284,7 +284,7 @@ export function StudentDashboard({
           <SideNavLink renderIcon={Education} as={Link} href="/student/materials">
             Study Materials
           </SideNavLink>
-          <SideNavLink renderIcon={Education} as={Link} href="/">
+          <SideNavLink renderIcon={Education} as={Link} href="/login">
             Switch Portal
           </SideNavLink>
           <SideNavLink renderIcon={Logout} onClick={onLogout} href="#logout">

@@ -1,433 +1,232 @@
 "use client";
 
-import { useState, FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Button,
-  Checkbox,
-  InlineNotification,
-  PasswordInput,
-  Select,
-  SelectItem,
+  Column,
+  Grid,
+  Header,
+  HeaderGlobalBar,
+  HeaderMenuItem,
+  HeaderName,
+  HeaderNavigation,
   Stack,
-  Tab,
-  TabList,
-  Tabs,
-  TextInput,
+  Tag,
   Theme,
   Tile,
 } from "@carbon/react";
-import { Email, Login, UserFollow } from "@carbon/icons-react";
+import {
+  ArrowRight,
+  Calendar,
+  Chat,
+  CheckmarkOutline,
+  Document,
+  Education,
+  Login,
+  Notification,
+  Result,
+  Time,
+  UserAvatar,
+  UserMultiple,
+} from "@carbon/icons-react";
 
-import { API_BASE } from "@/lib/api";
+const portals = [
+  {
+    icon: Education,
+    title: "Teacher Portal",
+    text: "Create classes, add students, mark attendance, enter and publish marks, share study materials, post announcements and assignments, manage the academic calendar, and reply to parents — all from one dashboard.",
+    points: ["Attendance & marks management", "Announcements, assignments & materials", "Parent chatbox inbox"],
+  },
+  {
+    icon: UserAvatar,
+    title: "Student Portal",
+    text: "Students see exactly what their teachers publish: their attendance against the school requirement, published results with a downloadable report card, timetable, study materials, and notifications that matter.",
+    points: ["Attendance report & published marks", "Timetable, materials & notifications", "Report card PDF download"],
+  },
+  {
+    icon: UserMultiple,
+    title: "Parent Portal",
+    text: "Parents follow their child's progress without chasing the school: ward attendance, marks and progress insights, and a direct, private chatbox with teachers about their child.",
+    points: ["Ward attendance & progress", "Strongest / weakest subject insights", "Direct teacher chatbox"],
+  },
+];
 
-function storeRoleToken(role: string, token: string, rememberMe: boolean) {
-  if (role === "teacher") {
-    window.localStorage.setItem("teacher_token", token);
-  } else if (role === "student") {
-    if (rememberMe) {
-      window.localStorage.setItem("proxima_student_access_token", token);
-    } else {
-      window.sessionStorage.setItem("proxima_student_access_token", token);
-    }
-  } else if (role === "parent") {
-    if (rememberMe) {
-      window.localStorage.setItem("proxima_parent_token", token);
-    } else {
-      window.sessionStorage.setItem("proxima_parent_token", token);
-    }
-  }
-}
+const modules = [
+  { icon: CheckmarkOutline, title: "Attendance", text: "Teachers mark it once; students and parents see the same record, with monthly breakdowns and threshold alerts." },
+  { icon: Result, title: "Marks & Results", text: "Assessment entry, publishing controls, class statistics, and PDF report cards. Students and parents only ever see published results." },
+  { icon: Notification, title: "Notifications", text: "Announcements, assignments, calendar events, published results and low-attendance alerts in one student inbox." },
+  { icon: Time, title: "Timetable", text: "The weekly class schedule with day filters, CSV export and print — no more hunting for the right period." },
+  { icon: Document, title: "Study Materials", text: "Teachers upload and publish notes; students browse and download only what is published for them." },
+  { icon: Chat, title: "Parent–Teacher Chatbox", text: "A private conversation per child between parent and teacher — authenticated, participant-only, no impersonation." },
+  { icon: Calendar, title: "Academic Calendar", text: "School events and holidays with visibility controls, feeding straight into student notifications." },
+  { icon: Education, title: "Teacher Hub", text: "Announcements, assignments and submissions managed in one place for every class a teacher handles." },
+];
 
-export default function UnifiedLoginPage() {
-  const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+const stack = ["Next.js", "IBM Carbon Design System", "FastAPI", "Supabase", "Vercel", "Render"];
 
-  // Sign-in state
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
-
-  // Sign-up state
-  const [fullName, setFullName] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
-  const [signupPassword, setSignupPassword] = useState("");
-  const [role, setRole] = useState("student");
-
-  // Forgot password state
-  const [resetEmail, setResetEmail] = useState("");
-
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-
-  async function handleSignIn(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setLoading(true);
-
-    try {
-      const res = await fetch(`${API_BASE}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-          remember_me: rememberMe,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || "Invalid email/ID or password");
-      }
-
-      storeRoleToken(data.role, data.access_token, rememberMe);
-      router.push(data.redirect_to || "/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleSignUp(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setLoading(true);
-
-    try {
-      const res = await fetch(`${API_BASE}/auth/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          full_name: fullName.trim(),
-          email: signupEmail.trim(),
-          password: signupPassword,
-          role,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || "Could not create account");
-      }
-
-      if (data.access_token) {
-        storeRoleToken(data.role, data.access_token, true);
-        router.push(data.redirect_to || "/");
-      } else {
-        setSuccess(
-          data.message ||
-            "Account created! Check your email to confirm, then sign in."
-        );
-        setMode("signin");
-        setEmail(signupEmail.trim());
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign up failed");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleForgotPassword(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setLoading(true);
-
-    try {
-      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: resetEmail.trim() }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || "Could not send reset email");
-      }
-
-      setSuccess(
-        data.message ||
-          "If an account exists for that email, a password reset link has been sent."
-      );
-      setMode("signin");
-      setEmail(resetEmail.trim());
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not send reset email"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
+export default function HomePage() {
   return (
     <Theme theme="g10">
-      <main
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "#f4f4f4",
-          padding: "2rem 1rem",
-        }}
-      >
-        <div style={{ width: "100%", maxWidth: "460px" }}>
-          <Tile
-            style={{
-              backgroundColor: "#ffffff",
-              border: "1px solid #e0e0e0",
-              padding: "2.5rem",
-            }}
-          >
-            <Stack gap={6}>
-              <div>
-                <p
-                  style={{
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    letterSpacing: "0.08em",
-                    textTransform: "uppercase",
-                    color: "#0f62fe",
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  Proxima Class ERP
-                </p>
-                <h1
-                  style={{
-                    fontSize: "1.75rem",
-                    fontWeight: 600,
-                    lineHeight: 1.25,
-                    color: "#161616",
-                    margin: 0,
-                  }}
-                >
-                  {mode === "signin"
-                    ? "Sign in to your portal"
-                    : mode === "signup"
-                    ? "Create your account"
-                    : "Reset your password"}
-                </h1>
-                <p
-                  style={{
-                    fontSize: "0.875rem",
-                    color: "#525252",
-                    marginTop: "0.5rem",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {mode === "signin"
-                    ? "Teachers, students, and parents sign in here to access their respective dashboards."
-                    : mode === "signup"
-                    ? "Sign up with your email and select your role."
-                    : "Enter your registered email and we will send you a password reset link."}
-                </p>
-              </div>
+      <div style={{ minHeight: "100vh", backgroundColor: "var(--cds-background)" }}>
+        <Header aria-label="Proxima Class ERP">
+          <HeaderName as={Link} href="/" prefix="Proxima">
+            Class ERP
+          </HeaderName>
+          <HeaderNavigation aria-label="Home navigation">
+            <HeaderMenuItem href="#about">About</HeaderMenuItem>
+            <HeaderMenuItem href="#portals">Portals</HeaderMenuItem>
+            <HeaderMenuItem href="#modules">Modules</HeaderMenuItem>
+            <HeaderMenuItem href="#built-by">Built by</HeaderMenuItem>
+          </HeaderNavigation>
+          <HeaderGlobalBar>
+            <Button kind="primary" size="sm" renderIcon={Login} href="/login" style={{ alignSelf: "center", marginRight: "1rem" }}>
+              Sign in
+            </Button>
+          </HeaderGlobalBar>
+        </Header>
 
-              {mode !== "forgot" && (
-                <Tabs
-                  selectedIndex={mode === "signin" ? 0 : 1}
-                  onChange={({ selectedIndex }) => {
-                    setError(null);
-                    setSuccess(null);
-                    setMode(selectedIndex === 0 ? "signin" : "signup");
-                  }}
-                >
-                  <TabList aria-label="Authentication mode">
-                    <Tab>Sign in</Tab>
-                    <Tab>Sign up</Tab>
-                  </TabList>
-                </Tabs>
-              )}
+        <main style={{ paddingTop: "3rem" }}>
+          <section style={{ backgroundColor: "#161616", color: "#f4f4f4", padding: "5rem 0 4.5rem" }}>
+            <Grid>
+              <Column lg={10} md={8} sm={4}>
+                <Stack gap={5}>
+                  <div>
+                    <Tag type="blue" size="md">A Proxima student project · Guided by IBM faculty</Tag>
+                  </div>
+                  <h1 style={{ fontSize: "clamp(2.25rem, 5vw, 3.75rem)", fontWeight: 300, lineHeight: 1.12, margin: 0 }}>
+                    One ERP for the whole classroom —{" "}
+                    <strong style={{ fontWeight: 600 }}>teachers, students and parents</strong>, finally on the same page.
+                  </h1>
+                  <p style={{ fontSize: "1.125rem", lineHeight: 1.6, color: "#c6c6c6", maxWidth: "42rem", margin: 0 }}>
+                    Proxima Class ERP replaces scattered registers, spreadsheets and message threads with a single
+                    system: teachers enter attendance, marks, materials and announcements once, and students and
+                    parents instantly see their own secure, personal view of the same data.
+                  </p>
+                  <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+                    <Button kind="primary" size="lg" renderIcon={ArrowRight} href="/login">
+                      Sign in to your portal
+                    </Button>
+                    <Button kind="tertiary" size="lg" href="#portals">
+                      Explore the portals
+                    </Button>
+                  </div>
+                </Stack>
+              </Column>
+            </Grid>
+          </section>
 
-              {error && (
-                <InlineNotification
-                  kind="error"
-                  title="Error"
-                  subtitle={error}
-                  onCloseButtonClick={() => setError(null)}
-                  lowContrast
-                />
-              )}
+          <section id="about" style={{ padding: "4rem 0 1rem" }}>
+            <Grid>
+              <Column lg={16} md={8} sm={4}>
+                <Stack gap={4}>
+                  <p style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "#0f62fe", margin: 0 }}>
+                    About the project
+                  </p>
+                  <h2 style={{ fontSize: "2rem", fontWeight: 400, margin: 0 }}>Built to fix how a class actually runs</h2>
+                  <p style={{ fontSize: "1rem", lineHeight: 1.7, color: "var(--cds-text-secondary)", maxWidth: "52rem", margin: 0 }}>
+                    Every school day generates the same questions: Was my child present? What did they score? What
+                    is tomorrow&apos;s timetable? Where are the notes? Proxima Class ERP answers all of them from one
+                    source of truth. The teacher side is the write side — attendance, marks, materials, calendar and
+                    announcements are entered once. The student and parent portals are authenticated read views over
+                    that same data, so nobody sees anyone else&apos;s records, and unpublished marks stay unpublished
+                    until a teacher releases them.
+                  </p>
+                </Stack>
+              </Column>
+            </Grid>
+          </section>
 
-              {success && (
-                <InlineNotification
-                  kind="success"
-                  title="Success"
-                  subtitle={success}
-                  onCloseButtonClick={() => setSuccess(null)}
-                  lowContrast
-                />
-              )}
+          <section id="portals" style={{ padding: "3rem 0 1rem" }}>
+            <Grid>
+              <Column lg={16} md={8} sm={4}>
+                <h2 style={{ fontSize: "2rem", fontWeight: 400, margin: "0 0 1.5rem" }}>Three portals, one flow</h2>
+              </Column>
+              {portals.map((portal) => (
+                <Column key={portal.title} lg={5} md={4} sm={4} style={{ marginBottom: "1rem" }}>
+                  <Tile style={{ padding: "1.75rem", height: "100%", backgroundColor: "#ffffff" }}>
+                    <Stack gap={4}>
+                      <portal.icon size={32} />
+                      <h3 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0 }}>{portal.title}</h3>
+                      <p style={{ lineHeight: 1.6, color: "var(--cds-text-secondary)", margin: 0 }}>{portal.text}</p>
+                      <ul style={{ margin: 0, paddingLeft: "1.1rem", lineHeight: 1.9 }}>
+                        {portal.points.map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
+                    </Stack>
+                  </Tile>
+                </Column>
+              ))}
+            </Grid>
+          </section>
 
-              {mode === "signin" ? (
-                <form onSubmit={handleSignIn}>
-                  <Stack gap={5}>
-                    <TextInput
-                      id="login-email"
-                      labelText="Email or Student ID"
-                      placeholder="name@proximaclass.edu"
-                      type="text"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
+          <section id="modules" style={{ padding: "3rem 0 1rem" }}>
+            <Grid>
+              <Column lg={16} md={8} sm={4}>
+                <h2 style={{ fontSize: "2rem", fontWeight: 400, margin: "0 0 1.5rem" }}>Modules</h2>
+              </Column>
+              {modules.map((mod) => (
+                <Column key={mod.title} lg={4} md={4} sm={4} style={{ marginBottom: "1rem" }}>
+                  <Tile style={{ padding: "1.5rem", height: "100%", backgroundColor: "#ffffff" }}>
+                    <Stack gap={3}>
+                      <mod.icon size={24} />
+                      <h3 style={{ fontSize: "1rem", fontWeight: 600, margin: 0 }}>{mod.title}</h3>
+                      <p style={{ fontSize: "0.875rem", lineHeight: 1.6, color: "var(--cds-text-secondary)", margin: 0 }}>{mod.text}</p>
+                    </Stack>
+                  </Tile>
+                </Column>
+              ))}
+            </Grid>
+          </section>
 
-                    <PasswordInput
-                      id="login-password"
-                      labelText="Password"
-                      placeholder="Enter your password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Checkbox
-                        id="remember-me"
-                        labelText="Keep me signed in"
-                        checked={rememberMe}
-                        onChange={(_, { checked }) => setRememberMe(checked)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null);
-                          setSuccess(null);
-                          setResetEmail(email);
-                          setMode("forgot");
-                        }}
-                        style={{
-                          background: "none",
-                          border: "none",
-                          color: "#0f62fe",
-                          fontSize: "0.875rem",
-                          cursor: "pointer",
-                          padding: 0,
-                        }}
-                      >
-                        Forgot password?
-                      </button>
+          <section id="built-by" style={{ padding: "3rem 0 4rem" }}>
+            <Grid>
+              <Column lg={10} md={8} sm={4}>
+                <Tile style={{ padding: "2.5rem", backgroundColor: "#ffffff" }}>
+                  <Stack gap={4}>
+                    <p style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "#0f62fe", margin: 0 }}>
+                      Built by
+                    </p>
+                    <h2 style={{ fontSize: "1.75rem", fontWeight: 400, margin: 0 }}>
+                      Made by Proxima students, guided by IBM faculty
+                    </h2>
+                    <p style={{ lineHeight: 1.7, color: "var(--cds-text-secondary)", margin: 0 }}>
+                      Proxima Class ERP is a student-built project: Proxima students designed and developed every
+                      module — from attendance and marks to notifications, timetable and the parent–teacher chatbox —
+                      under the guidance of IBM faculty, and built the interface with IBM&apos;s Carbon Design System.
+                      Each module was developed as its own feature, reviewed, and integrated into the unified
+                      teacher–student–parent flow you see here.
+                    </p>
+                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                      {stack.map((tech) => (
+                        <Tag key={tech} type="cool-gray" size="md">
+                          {tech}
+                        </Tag>
+                      ))}
                     </div>
-
-                    <Button
-                      type="submit"
-                      renderIcon={Login}
-                      disabled={loading}
-                      style={{ width: "100%", maxWidth: "100%" }}
-                    >
-                      {loading ? "Signing in..." : "Sign in"}
-                    </Button>
+                    <div>
+                      <Button kind="primary" renderIcon={ArrowRight} href="/login">
+                        Open your portal
+                      </Button>
+                    </div>
                   </Stack>
-                </form>
-              ) : mode === "signup" ? (
-                <form onSubmit={handleSignUp}>
-                  <Stack gap={5}>
-                    <TextInput
-                      id="signup-name"
-                      labelText="Full name"
-                      placeholder="Enter your full name"
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      required
-                    />
+                </Tile>
+              </Column>
+            </Grid>
+          </section>
 
-                    <TextInput
-                      id="signup-email"
-                      labelText="Email address"
-                      placeholder="name@proximaclass.edu"
-                      type="email"
-                      value={signupEmail}
-                      onChange={(e) => setSignupEmail(e.target.value)}
-                      required
-                    />
-
-                    <PasswordInput
-                      id="signup-password"
-                      labelText="Password"
-                      placeholder="Minimum 6 characters"
-                      value={signupPassword}
-                      onChange={(e) => setSignupPassword(e.target.value)}
-                      required
-                      minLength={6}
-                    />
-
-                    <Select
-                      id="signup-role"
-                      labelText="Role"
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                    >
-                      <SelectItem value="teacher" text="Teacher" />
-                      <SelectItem value="student" text="Student" />
-                      <SelectItem value="parent" text="Parent" />
-                    </Select>
-
-                    <Button
-                      type="submit"
-                      renderIcon={UserFollow}
-                      disabled={loading}
-                      style={{ width: "100%", maxWidth: "100%" }}
-                    >
-                      {loading ? "Creating account..." : "Create account"}
-                    </Button>
-                  </Stack>
-                </form>
-              ) : (
-                <form onSubmit={handleForgotPassword}>
-                  <Stack gap={5}>
-                    <TextInput
-                      id="reset-email"
-                      labelText="Registered email address"
-                      placeholder="name@proximaclass.edu"
-                      type="email"
-                      value={resetEmail}
-                      onChange={(e) => setResetEmail(e.target.value)}
-                      required
-                    />
-
-                    <Button
-                      type="submit"
-                      renderIcon={Email}
-                      disabled={loading}
-                      style={{ width: "100%", maxWidth: "100%" }}
-                    >
-                      {loading ? "Sending reset link..." : "Send reset link"}
-                    </Button>
-
-                    <Button
-                      type="button"
-                      kind="ghost"
-                      onClick={() => {
-                        setError(null);
-                        setSuccess(null);
-                        setMode("signin");
-                      }}
-                      style={{ width: "100%", maxWidth: "100%" }}
-                    >
-                      Back to Sign in
-                    </Button>
-                  </Stack>
-                </form>
-              )}
-            </Stack>
-          </Tile>
-        </div>
-      </main>
+          <footer style={{ backgroundColor: "#161616", color: "#c6c6c6", padding: "2rem 0" }}>
+            <Grid>
+              <Column lg={16} md={8} sm={4}>
+                <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.7 }}>
+                  <strong style={{ color: "#f4f4f4" }}>Proxima Class ERP</strong> — a project by Proxima students,
+                  guided by IBM faculty. Teachers, students and parents sign in through one unified login.
+                </p>
+              </Column>
+            </Grid>
+          </footer>
+        </main>
+      </div>
     </Theme>
   );
 }

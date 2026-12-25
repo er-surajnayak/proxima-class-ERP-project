@@ -66,6 +66,7 @@ interface UploadSettings {
 
 interface MaterialsManagerProps {
   mode: "teacher" | "student";
+  embedded?: boolean;
 }
 
 const CLASSES = ["Class 8", "Class 9", "Class 10", "Class 11", "Class 12"];
@@ -84,7 +85,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export default function MaterialsManager({ mode }: MaterialsManagerProps) {
+export default function MaterialsManager({ mode, embedded = false }: MaterialsManagerProps) {
   const isTeacher = mode === "teacher";
 
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
@@ -362,6 +363,7 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
     <Grid fullWidth className="cds--grid--full-width" style={{ padding: "2rem" }}>
       <Column lg={16} md={8} sm={4}>
         <Stack gap={6}>
+          {!embedded && (
           <div>
             <h1 style={{ fontSize: "2rem", fontWeight: 400 }}>
               {isTeacher
@@ -374,6 +376,7 @@ export default function MaterialsManager({ mode }: MaterialsManagerProps) {
                 : "Browse and download published notes organized by subject, chapter, and date."}
             </p>
           </div>
+          )}
 
           {error && (
             <InlineNotification

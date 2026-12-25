@@ -7,7 +7,9 @@ import {
   Column,
   Grid,
   Header,
+  HeaderMenuItem,
   HeaderName,
+  HeaderNavigation,
   InlineLoading,
   InlineNotification,
   Stack,
@@ -15,7 +17,7 @@ import {
   Theme,
   Tile,
 } from "@carbon/react";
-import { ArrowLeft } from "@carbon/icons-react";
+import { ArrowLeft, Home } from "@carbon/icons-react";
 import { apiJson, getToken, type PortalRole } from "@/lib/api";
 
 export function usePortalData<T>(path: string, role: PortalRole, deps: unknown[] = []) {
@@ -70,22 +72,63 @@ export function ModuleShell({
   backLabel: string;
   children: React.ReactNode;
 }) {
+  const navLinks: { label: string; href: string }[] =
+    backHref === "/student"
+      ? [
+          { label: "Dashboard", href: "/student" },
+          { label: "Attendance", href: "/student/attendance" },
+          { label: "Marks", href: "/student/marks" },
+          { label: "Timetable", href: "/student/timetable" },
+          { label: "Notifications", href: "/student/notifications" },
+          { label: "Materials", href: "/student/materials" },
+          { label: "Home", href: "/" },
+        ]
+      : backHref === "/parent"
+        ? [
+            { label: "Dashboard", href: "/parent" },
+            { label: "Attendance", href: "/parent/attendance" },
+            { label: "Marks", href: "/parent/marks" },
+            { label: "Chatbox", href: "/parent/chatbox" },
+            { label: "Home", href: "/" },
+          ]
+        : [
+            { label: "Dashboard", href: "/teacher" },
+            { label: "Attendance", href: "/attendance" },
+            { label: "Marks", href: "/marks" },
+            { label: "Materials", href: "/materials" },
+            { label: "Teacher Hub", href: "/teacher-hub" },
+            { label: "Calendar", href: "/academic-calendar" },
+            { label: "Chatbox", href: "/teacher/chatbox" },
+            { label: "Home", href: "/" },
+          ];
   return (
     <Theme theme="g10">
       <div style={{ minHeight: "100vh", backgroundColor: "var(--cds-background)" }}>
         <Header aria-label="Proxima Class ERP">
-          <HeaderName as={Link} href="/" prefix="Proxima Class ERP">
+          <HeaderName as={Link} href={backHref} prefix="Proxima Class ERP">
             {title}
           </HeaderName>
+          <HeaderNavigation aria-label="Portal navigation">
+            {navLinks.map((link) => (
+              <HeaderMenuItem key={link.href} as={Link} href={link.href}>
+                {link.label}
+              </HeaderMenuItem>
+            ))}
+          </HeaderNavigation>
         </Header>
         <main style={{ paddingTop: "4.5rem", paddingBottom: "3rem" }}>
           <Grid>
             <Column lg={16} md={8} sm={4}>
               <Stack gap={5}>
                 <div>
-                  <Button kind="ghost" size="sm" renderIcon={ArrowLeft} href={backHref}>
-                    {backLabel}
-                  </Button>
+                  <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <Button kind="secondary" size="sm" renderIcon={ArrowLeft} href={backHref}>
+                      {backLabel}
+                    </Button>
+                    <Button kind="ghost" size="sm" renderIcon={Home} href="/">
+                      Home
+                    </Button>
+                  </div>
                   <h1 style={{ fontSize: "1.75rem", fontWeight: 600, marginTop: "0.5rem" }}>
                     {title}
                   </h1>
