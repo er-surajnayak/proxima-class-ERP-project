@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Loading, Stack, Tag, Theme } from "@carbon/react";
 import { ArrowLeft, Calendar, Catalog, CheckmarkFilled, Education } from "@carbon/icons-react";
 import {
@@ -47,6 +47,7 @@ export function StudentPortalClient() {
   const [dashboard, setDashboard] = useState<StudentDashboardResponse | null>(
     null,
   );
+  const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
 
   const loadDashboard = useCallback(async (activeToken: string) => {
@@ -60,13 +61,15 @@ export function StudentPortalClient() {
     async function restoreSession() {
       const saved = readStoredToken();
       if (!saved) {
-        if (!cancelled) setCheckingSession(false);
+        router.replace("/login");
         return;
       }
       try {
         await loadDashboard(saved);
       } catch {
         clearStoredToken();
+        router.replace("/login");
+        return;
       } finally {
         if (!cancelled) setCheckingSession(false);
       }
@@ -75,7 +78,7 @@ export function StudentPortalClient() {
     return () => {
       cancelled = true;
     };
-  }, [loadDashboard]);
+  }, [loadDashboard, router]);
 
   async function handleLoginSuccess(
     session: StudentLoginResponse,
@@ -101,6 +104,7 @@ export function StudentPortalClient() {
     clearStoredToken();
     setToken(null);
     setDashboard(null);
+    router.replace("/login");
   }
 
   if (checkingSession) {
@@ -123,45 +127,7 @@ export function StudentPortalClient() {
 
   return (
     <Theme theme="g10">
-      <main
-        style={{
-          minHeight: "100vh",
-          background: "#f4f4f4",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem",
-        }}
-      >
-        <div
-          style={{
-            background: "#ffffff",
-            border: "1px solid #e0e0e0",
-            padding: "2rem",
-            maxWidth: "28rem",
-            width: "100%",
-          }}
-        >
-          <h2 style={{ marginBottom: "0.5rem" }}>Please sign in</h2>
-          <p style={{ marginBottom: "1.5rem", color: "#525252" }}>
-            Use the unified Sign in / Sign up page to access your Student Portal.
-          </p>
-          <Link
-            href="/login"
-            style={{
-              display: "inline-block",
-              background: "#0f62fe",
-              color: "#ffffff",
-              padding: "0.75rem 1.25rem",
-              textDecoration: "none",
-              fontSize: "0.875rem",
-              fontWeight: 500,
-            }}
-          >
-            Go to Sign in
-          </Link>
-        </div>
-      </main>
+      <Loading description="Loading Proxima Class Student Portal..." withOverlay />
     </Theme>
   );
 }

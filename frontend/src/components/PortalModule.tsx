@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Button,
   Column,
@@ -21,6 +22,7 @@ import { ArrowLeft, Home } from "@carbon/icons-react";
 import { apiJson, getToken, type PortalRole } from "@/lib/api";
 
 export function usePortalData<T>(path: string, role: PortalRole, deps: unknown[] = []) {
+  const router = useRouter();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,12 +31,7 @@ export function usePortalData<T>(path: string, role: PortalRole, deps: unknown[]
   useEffect(() => {
     let cancelled = false;
     if (!getToken(role)) {
-      queueMicrotask(() => {
-        if (!cancelled) {
-          setError("Please sign in first, then open this module from your portal.");
-          setLoading(false);
-        }
-      });
+      router.replace("/login");
       return () => {
         cancelled = true;
       };

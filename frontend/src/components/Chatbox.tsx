@@ -80,10 +80,7 @@ export default function Chatbox({ role }: { role: Extract<PortalRole, "parent" |
 
   useEffect(() => {
     if (!getToken(role)) {
-      queueMicrotask(() => {
-        setError("Please sign in first, then open the chatbox from your portal.");
-        setLoading(false);
-      });
+      window.location.replace("/login");
       return;
     }
     queueMicrotask(() => {

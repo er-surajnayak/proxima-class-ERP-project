@@ -2,6 +2,7 @@
 
 import "@carbon/styles/css/styles.css";
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Button,
   ClickableTile,
@@ -13,6 +14,7 @@ import {
   HeaderGlobalAction,
   HeaderGlobalBar,
   HeaderName,
+  InlineLoading,
   InlineNotification,
   Modal,
   PasswordInput,
@@ -107,7 +109,9 @@ interface ProfileData {
 }
 
 export default function TeacherPortalPage() {
+  const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [email, setEmail] = useState("zayed@proximaclass.edu");
   const [password, setPassword] = useState("Teacher@123");
   const [authError, setAuthError] = useState<string | null>(null);
@@ -226,13 +230,19 @@ export default function TeacherPortalPage() {
 
   useEffect(() => {
     const saved = window.localStorage.getItem("teacher_token");
-    if (saved) {
-      setToken(saved);
-      loadTeacherData(saved).catch(() => {
+    if (!saved) {
+      router.replace("/login");
+      return;
+    }
+    setToken(saved);
+    loadTeacherData(saved)
+      .then(() => setCheckingSession(false))
+      .catch(() => {
         window.localStorage.removeItem("teacher_token");
         setToken(null);
+        router.replace("/login");
       });
-    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -269,6 +279,7 @@ export default function TeacherPortalPage() {
     }
     window.localStorage.removeItem("teacher_token");
     setToken(null);
+    router.replace("/login");
     setDashboard(null);
     setStudents([]);
     setProfile(null);
@@ -328,7 +339,7 @@ export default function TeacherPortalPage() {
       ? students
       : students.filter((s) => s.class_id === selectedClassId);
 
-  if (!token || !dashboard) {
+  if (checkingSession || !token || !dashboard) {
     return (
       <div
         style={{
@@ -340,28 +351,7 @@ export default function TeacherPortalPage() {
           padding: "2rem",
         }}
       >
-        <Tile style={{ padding: "2rem", maxWidth: "28rem", width: "100%" }}>
-          <h2 style={{ marginBottom: "0.5rem" }}>
-            {loading ? "Loading your Teacher Dashboard..." : "Please sign in"}
-          </h2>
-          <p style={{ marginBottom: "1.5rem", color: "#525252" }}>
-            {loading
-              ? "Verifying your session with Proxima Class ERP."
-              : "Use the unified Sign in / Sign up page to access your Teacher Portal."}
-          </p>
-          {authError && (
-            <InlineNotification
-              kind="error"
-              title="Session Error"
-              subtitle={authError}
-              lowContrast
-              style={{ marginBottom: "1rem" }}
-            />
-          )}
-          <Button href="/login" kind="primary">
-            Go to Sign in
-          </Button>
-        </Tile>
+        <InlineLoading description="Loading your Teacher Dashboard..." />
       </div>
     );
   }
