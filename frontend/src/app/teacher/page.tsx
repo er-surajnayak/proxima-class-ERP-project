@@ -81,6 +81,8 @@ interface Student {
   class_id: string;
   class_name: string;
   subject: string;
+  roll_number?: string;
+  email?: string;
   attendance: string;
 }
 
@@ -148,6 +150,10 @@ export default function TeacherPortalPage() {
   const [newStudentRoll, setNewStudentRoll] = useState("");
   const [newStudentEmail, setNewStudentEmail] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
+  const [editingClass, setEditingClass] = useState<AssignedClass | null>(null);
+  const [deletingClass, setDeletingClass] = useState<AssignedClass | null>(null);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [removingStudent, setRemovingStudent] = useState<Student | null>(null);
 
   const handleCreateClass = async () => {
     if (!token || !newClassName.trim() || !newClassSubject.trim()) return;
@@ -202,6 +208,83 @@ export default function TeacherPortalPage() {
     setNewStudentEmail("");
     setStudentModalOpen(false);
     await loadTeacherData(token);
+  };
+
+
+  const teacherFetch = async (path: string, method: string, body?: unknown) => {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(
+        typeof data.detail === "string" ? data.detail : "Request failed."
+      );
+    }
+    return data;
+  };
+
+  const handleUpdateClass = async () => {
+    if (!token || !editingClass) return;
+    setModalError(null);
+    try {
+      await teacherFetch(`/teachers/classes/${editingClass.id}`, "PUT", {
+        name: newClassName.trim(),
+        subject: newClassSubject.trim(),
+        schedule: newClassSchedule.trim(),
+      });
+      setEditingClass(null);
+      await loadTeacherData(token);
+    } catch (e) {
+      setModalError(e instanceof Error ? e.message : "Failed to update class.");
+    }
+  };
+
+  const handleDeleteClass = async () => {
+    if (!token || !deletingClass) return;
+    setModalError(null);
+    try {
+      await teacherFetch(`/teachers/classes/${deletingClass.id}`, "DELETE");
+      setDeletingClass(null);
+      setSelectedClassId("ALL");
+      await loadTeacherData(token);
+    } catch (e) {
+      setModalError(e instanceof Error ? e.message : "Failed to delete class.");
+    }
+  };
+
+  const handleUpdateStudent = async () => {
+    if (!token || !editingStudent) return;
+    setModalError(null);
+    try {
+      await teacherFetch(`/teachers/students/${editingStudent.id}`, "PUT", {
+        class_id: newStudentClassId,
+        name: newStudentName.trim(),
+        roll_number: newStudentRoll.trim(),
+        email: newStudentEmail.trim() || null,
+      });
+      setEditingStudent(null);
+      await loadTeacherData(token);
+    } catch (e) {
+      setModalError(e instanceof Error ? e.message : "Failed to update student.");
+    }
+  };
+
+  const handleRemoveStudent = async () => {
+    if (!token || !removingStudent) return;
+    setModalError(null);
+    try {
+      await teacherFetch(`/teachers/students/${removingStudent.id}`, "DELETE");
+      setRemovingStudent(null);
+      await loadTeacherData(token);
+    } catch (e) {
+      setModalError(e instanceof Error ? e.message : "Failed to remove student.");
+    }
   };
 
   const loadTeacherData = async (authToken: string) => {
@@ -454,10 +537,40 @@ export default function TeacherPortalPage() {
                             <div>
                               <strong>{cls.name}</strong>
                               <div style={{ fontSize: "0.875rem", color: "#525252" }}>
-                                {cls.schedule}
+                                {cls.schedule || "No schedule set"} ·{" "}
+                                {students.filter((st) => st.class_id === cls.id).length}{" "}
+                                student(s)
                               </div>
                             </div>
-                            <Tag type="blue">{cls.subject}</Tag>
+                            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                              <Tag type="blue">{cls.subject}</Tag>
+                              <Button size="sm" href={`/teacher/class?id=${cls.id}`}>
+                                Manage Class
+                              </Button>
+                              <Button
+                                size="sm"
+                                kind="secondary"
+                                onClick={() => {
+                                  setModalError(null);
+                                  setNewClassName(cls.name);
+                                  setNewClassSubject(cls.subject);
+                                  setNewClassSchedule(cls.schedule || "");
+                                  setEditingClass(cls);
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                kind="danger--tertiary"
+                                onClick={() => {
+                                  setModalError(null);
+                                  setDeletingClass(cls);
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            </div>
                           </Tile>
                         ))
                       )}
@@ -634,13 +747,14 @@ export default function TeacherPortalPage() {
                 </div>
 
                 <DataTable
-                  rows={filteredStudents}
+                  rows={filteredStudents.map((st) => ({ ...st, actions: "" }))}
                   headers={[
                     { key: "id", header: "Student ID" },
                     { key: "name", header: "Student Name" },
                     { key: "class_name", header: "Class" },
                     { key: "subject", header: "Subject" },
                     { key: "attendance", header: "Attendance" },
+                    { key: "actions", header: "Actions" },
                   ]}
                 >
                   {({ rows, headers, getTableProps, getHeaderProps, getRowProps }) => (
@@ -655,13 +769,48 @@ export default function TeacherPortalPage() {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {rows.map((row) => (
+                        {rows.map((row) => {
+                          const stu = filteredStudents.find((st) => st.id === row.id);
+                          return (
                           <TableRow {...getRowProps({ row })} key={row.id}>
-                            {row.cells.map((cell) => (
-                              <TableCell key={cell.id}>{cell.value}</TableCell>
-                            ))}
+                            {row.cells.map((cell) =>
+                              cell.info.header === "actions" ? (
+                                <TableCell key={cell.id}>
+                                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                                    <Button
+                                      size="sm"
+                                      kind="secondary"
+                                      onClick={() => {
+                                        if (!stu) return;
+                                        setModalError(null);
+                                        setNewStudentClassId(stu.class_id);
+                                        setNewStudentName(stu.name);
+                                        setNewStudentRoll(stu.roll_number || "");
+                                        setNewStudentEmail(stu.email || "");
+                                        setEditingStudent(stu);
+                                      }}
+                                    >
+                                      Edit
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      kind="danger--tertiary"
+                                      onClick={() => {
+                                        setModalError(null);
+                                        setRemovingStudent(stu || null);
+                                      }}
+                                    >
+                                      Remove
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              ) : (
+                                <TableCell key={cell.id}>{cell.value}</TableCell>
+                              )
+                            )}
                           </TableRow>
-                        ))}
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   )}
@@ -861,6 +1010,88 @@ export default function TeacherPortalPage() {
             onChange={(e) => setNewStudentEmail(e.target.value)}
           />
         </div>
+      </Modal>
+
+      <Modal
+        open={!!editingClass}
+        modalHeading={editingClass ? `Edit Class — ${editingClass.name}` : "Edit Class"}
+        primaryButtonText="Save Changes"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setEditingClass(null)}
+        onRequestSubmit={handleUpdateClass}
+      >
+        <div style={{ display: "grid", gap: "1rem" }}>
+          {modalError && (
+            <InlineNotification kind="error" title="Error" subtitle={modalError} lowContrast />
+          )}
+          <TextInput id="edit-class-name" labelText="Class Name" value={newClassName} onChange={(e) => setNewClassName(e.target.value)} />
+          <TextInput id="edit-class-subject" labelText="Subject" value={newClassSubject} onChange={(e) => setNewClassSubject(e.target.value)} />
+          <TextInput id="edit-class-schedule" labelText="Schedule (optional)" value={newClassSchedule} onChange={(e) => setNewClassSchedule(e.target.value)} />
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!deletingClass}
+        danger
+        modalHeading={deletingClass ? `Delete ${deletingClass.name}?` : "Delete Class"}
+        primaryButtonText="Delete Class"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setDeletingClass(null)}
+        onRequestSubmit={handleDeleteClass}
+      >
+        <p>
+          This permanently deletes the class and its student roster. This
+          cannot be undone.
+        </p>
+        {modalError && (
+          <InlineNotification kind="error" title="Error" subtitle={modalError} lowContrast />
+        )}
+      </Modal>
+
+      <Modal
+        open={!!editingStudent}
+        modalHeading={editingStudent ? `Edit Student — ${editingStudent.name}` : "Edit Student"}
+        primaryButtonText="Save Changes"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setEditingStudent(null)}
+        onRequestSubmit={handleUpdateStudent}
+      >
+        <div style={{ display: "grid", gap: "1rem" }}>
+          {modalError && (
+            <InlineNotification kind="error" title="Error" subtitle={modalError} lowContrast />
+          )}
+          <Select
+            id="edit-student-class"
+            labelText="Class (change to move the student)"
+            value={newStudentClassId}
+            onChange={(e) => setNewStudentClassId(e.target.value)}
+          >
+            {dashboard.assigned_classes.map((cls) => (
+              <SelectItem key={cls.id} value={cls.id} text={`${cls.name} (${cls.subject})`} />
+            ))}
+          </Select>
+          <TextInput id="edit-student-name" labelText="Student Name" value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} />
+          <TextInput id="edit-student-roll" labelText="Roll Number (optional)" value={newStudentRoll} onChange={(e) => setNewStudentRoll(e.target.value)} />
+          <TextInput id="edit-student-email" labelText="Student Email (optional)" type="email" value={newStudentEmail} onChange={(e) => setNewStudentEmail(e.target.value)} />
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!removingStudent}
+        danger
+        modalHeading={removingStudent ? `Remove ${removingStudent.name}?` : "Remove Student"}
+        primaryButtonText="Remove Student"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setRemovingStudent(null)}
+        onRequestSubmit={handleRemoveStudent}
+      >
+        <p>
+          This removes the student from {removingStudent?.class_name}. This
+          cannot be undone.
+        </p>
+        {modalError && (
+          <InlineNotification kind="error" title="Error" subtitle={modalError} lowContrast />
+        )}
       </Modal>
     </div>
   );

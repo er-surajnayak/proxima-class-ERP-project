@@ -19,6 +19,11 @@ _TEACHERS_DB: dict[str, dict[str, Any]] = {}
 
 _STUDENTS_DB: list[dict[str, str]] = []
 
+# In-memory fallback for classes/students when Supabase is not configured
+# (local/demo). In production these live in Supabase classes/class_students.
+_CLASSES_DB: list[dict[str, str]] = []
+_CLASS_STUDENTS_DB: list[dict[str, str]] = []
+
 _ANNOUNCEMENTS: list[dict[str, str]] = []
 
 _UPCOMING_EVENTS: list[dict[str, str]] = []
@@ -217,7 +222,11 @@ def _list_teacher_classes(teacher_email: str) -> list[dict[str, str]]:
             return list(res.data or [])
         except Exception:
             pass
-    return []
+    return [
+        {k: c[k] for k in ("id", "name", "subject", "schedule")}
+        for c in _CLASSES_DB
+        if c["teacher_email"] == teacher_email.lower()
+    ]
 
 
 def _list_teacher_students(teacher_email: str, class_id: str | None = None) -> list[dict[str, str]]:
@@ -257,7 +266,24 @@ def _list_teacher_students(teacher_email: str, class_id: str | None = None) -> l
             return rows
         except Exception:
             pass
-    return []
+    rows = []
+    for r in _CLASS_STUDENTS_DB:
+        if r["class_id"] not in target_ids:
+            continue
+        cls = class_map.get(r["class_id"], {})
+        rows.append(
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "class_id": r["class_id"],
+                "class_name": cls.get("name", r["class_id"]),
+                "subject": cls.get("subject", ""),
+                "roll_number": r.get("roll_number") or "",
+                "email": r.get("email") or "",
+                "attendance": r.get("attendance") or "0%",
+            }
+        )
+    return rows
 
 
 @router.get("/classes")
@@ -289,6 +315,8 @@ async def create_teacher_class(
     }
     if settings.supabase_url and settings.supabase_key:
         get_supabase_client().table("classes").insert(row).execute()
+    else:
+        _CLASSES_DB.append(row)
     return {
         "id": row["id"],
         "name": row["name"],
@@ -326,6 +354,8 @@ async def add_student_to_class(
     }
     if settings.supabase_url and settings.supabase_key:
         get_supabase_client().table("class_students").insert(row).execute()
+    else:
+        _CLASS_STUDENTS_DB.append({**row, "email": row["email"] or ""})
     return {
         "id": row["id"],
         "name": row["name"],
@@ -356,6 +386,222 @@ async def get_assigned_students(
 
     students = _list_teacher_students(teacher["email"], class_id=class_id)
     return {"students": students}
+
+
+
+class UpdateClassRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    subject: str = Field(..., min_length=2, max_length=100)
+    schedule: str = Field("", max_length=120)
+
+
+class UpdateStudentRequest(BaseModel):
+    class_id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=2, max_length=100)
+    roll_number: str = Field("", max_length=40)
+    email: str | None = None
+
+
+def _owned_class(teacher_email: str, class_id: str) -> dict[str, str]:
+    cls = next(
+        (c for c in _list_teacher_classes(teacher_email) if c["id"] == class_id),
+        None,
+    )
+    if not cls:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Class not found or not created by you.",
+        )
+    return cls
+
+
+def _supabase_or_none():
+    from app.core.config import settings
+    from app.db.supabase import get_supabase_client
+
+    if settings.supabase_url and settings.supabase_key:
+        return get_supabase_client()
+    return None
+
+
+@router.get("/classes/{class_id}")
+async def get_class_admin_detail(
+    class_id: str,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, Any]:
+    """Complete admin view of one class the teacher created: roster with
+    per-student attendance/marks tracking plus class-level averages."""
+    from app.services import portal_readmodel
+
+    _, teacher = session
+    cls = _owned_class(teacher["email"], class_id)
+    roster = _list_teacher_students(teacher["email"], class_id=class_id)
+
+    tracked = []
+    attendance_pcts: list[float] = []
+    marks_pcts: list[float] = []
+    for stu in roster:
+        ids = [stu["id"], stu.get("roll_number", "")]
+        att = portal_readmodel.attendance_view(student_ids=ids, student_name=stu["name"])
+        marks = portal_readmodel.marks_view(student_ids=ids, student_name=stu["name"])
+        att_pct = float(att["summary"]["percentage"]) if att["summary"]["total_sessions"] else None
+        marks_pct = (
+            float(marks["overall_percentage"]) if marks.get("results") else None
+        )
+        if att_pct is not None:
+            attendance_pcts.append(att_pct)
+        if marks_pct is not None:
+            marks_pcts.append(marks_pct)
+        tracked.append(
+            {
+                **stu,
+                "attendance_percent": att_pct,
+                "attendance_sessions": att["summary"]["total_sessions"],
+                "marks_percent": marks_pct,
+                "published_results": len(marks.get("results") or []),
+                "grade": marks.get("overall_grade") or "",
+            }
+        )
+
+    return {
+        "class": cls,
+        "students": tracked,
+        "stats": {
+            "student_count": len(tracked),
+            "average_attendance_percent": (
+                round(sum(attendance_pcts) / len(attendance_pcts), 1)
+                if attendance_pcts
+                else None
+            ),
+            "average_marks_percent": (
+                round(sum(marks_pcts) / len(marks_pcts), 1) if marks_pcts else None
+            ),
+            "students_below_75_attendance": sum(
+                1 for pct in attendance_pcts if pct < 75
+            ),
+        },
+    }
+
+
+@router.put("/classes/{class_id}")
+async def update_teacher_class(
+    class_id: str,
+    payload: UpdateClassRequest,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, str]:
+    """Edit a class the teacher created (name, subject, schedule)."""
+    _, teacher = session
+    _owned_class(teacher["email"], class_id)
+    updates = {
+        "name": payload.name.strip(),
+        "subject": payload.subject.strip(),
+        "schedule": payload.schedule.strip(),
+    }
+    supabase = _supabase_or_none()
+    if supabase:
+        (
+            supabase.table("classes")
+            .update(updates)
+            .eq("id", class_id)
+            .eq("teacher_email", teacher["email"].lower())
+            .execute()
+        )
+    else:
+        for c in _CLASSES_DB:
+            if c["id"] == class_id:
+                c.update(updates)
+    return {"id": class_id, **updates}
+
+
+@router.delete("/classes/{class_id}")
+async def delete_teacher_class(
+    class_id: str,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, str]:
+    """Delete a class the teacher created, along with its roster."""
+    _, teacher = session
+    _owned_class(teacher["email"], class_id)
+    supabase = _supabase_or_none()
+    if supabase:
+        # class_students rows cascade via FK on delete.
+        (
+            supabase.table("classes")
+            .delete()
+            .eq("id", class_id)
+            .eq("teacher_email", teacher["email"].lower())
+            .execute()
+        )
+    else:
+        _CLASSES_DB[:] = [c for c in _CLASSES_DB if c["id"] != class_id]
+        _CLASS_STUDENTS_DB[:] = [
+            r for r in _CLASS_STUDENTS_DB if r["class_id"] != class_id
+        ]
+    return {"status": "deleted", "id": class_id}
+
+
+@router.put("/students/{student_id}")
+async def update_class_student(
+    student_id: str,
+    payload: UpdateStudentRequest,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, str]:
+    """Edit a student in the teacher's class, or move them to another
+    class the teacher created."""
+    _, teacher = session
+    target = _owned_class(teacher["email"], payload.class_id)
+    roster = _list_teacher_students(teacher["email"])
+    stu = next((r for r in roster if r["id"] == student_id), None)
+    if not stu:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found in your classes.",
+        )
+    updates = {
+        "class_id": target["id"],
+        "name": payload.name.strip(),
+        "roll_number": payload.roll_number.strip(),
+        "email": (payload.email or "").strip() or None,
+    }
+    supabase = _supabase_or_none()
+    if supabase:
+        supabase.table("class_students").update(updates).eq("id", student_id).execute()
+    else:
+        for r in _CLASS_STUDENTS_DB:
+            if r["id"] == student_id:
+                r.update({**updates, "email": updates["email"] or ""})
+    return {
+        "id": student_id,
+        "name": updates["name"],
+        "class_id": target["id"],
+        "class_name": target["name"],
+        "subject": target["subject"],
+        "roll_number": updates["roll_number"],
+        "email": updates["email"] or "",
+        "attendance": stu.get("attendance") or "0%",
+    }
+
+
+@router.delete("/students/{student_id}")
+async def remove_class_student(
+    student_id: str,
+    session: tuple[str, dict[str, Any]] = Depends(_get_current_teacher),
+) -> dict[str, str]:
+    """Remove a student from the teacher's class roster."""
+    _, teacher = session
+    roster = _list_teacher_students(teacher["email"])
+    if not any(r["id"] == student_id for r in roster):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found in your classes.",
+        )
+    supabase = _supabase_or_none()
+    if supabase:
+        supabase.table("class_students").delete().eq("id", student_id).execute()
+    else:
+        _CLASS_STUDENTS_DB[:] = [
+            r for r in _CLASS_STUDENTS_DB if r["id"] != student_id
+        ]
+    return {"status": "removed", "id": student_id}
 
 
 @router.get("/profile")
