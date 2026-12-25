@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Query
+from fastapi import Depends, APIRouter, Query
+from app.api.deps import require_teacher
 from fastapi.responses import Response
 
 from app.schemas.marks import (
@@ -14,7 +15,7 @@ from app.schemas.marks import (
 )
 from app.services.marks_service import marks_service
 
-router = APIRouter(prefix="/marks", tags=["Marks & Results"])
+router = APIRouter(prefix="/marks", tags=["Marks & Results"], dependencies=[Depends(require_teacher)])
 
 
 @router.get("/subjects", response_model=list[SubjectInfo])

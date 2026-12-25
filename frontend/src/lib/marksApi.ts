@@ -1,5 +1,6 @@
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+import { API_BASE, authFetch, downloadFile } from "./api";
+
+export { API_BASE };
 
 export interface SubjectInfo {
   id: string;
@@ -98,7 +99,7 @@ export interface StudentReportSummary {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await authFetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -148,6 +149,10 @@ export const marksApi = {
   getGradeRules: () => request<GradeRule[]>("/marks/grade-rules"),
   getStudentReport: (studentId: string) =>
     request<StudentReportSummary>(`/marks/students/${studentId}/report?published_only=true`),
-  getReportCardPdfUrl: (studentId: string) =>
-    `${API_BASE}/marks/students/${studentId}/report-card.pdf`,
+  downloadReportCardPdf: (studentId: string) =>
+    downloadFile(
+      `/marks/students/${studentId}/report-card.pdf`,
+      `report-card-${studentId}.pdf`,
+      "teacher"
+    ),
 };

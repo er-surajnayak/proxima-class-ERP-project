@@ -37,8 +37,7 @@ import {
   WarningFilled,
 } from "@carbon/icons-react";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+import { API_BASE, authFetch, downloadFile } from "@/lib/api";
 
 type AttendanceStatus = "Present" | "Absent" | "Late";
 
@@ -148,7 +147,7 @@ export default function TeacherPortalPage() {
   const [correctReason, setCorrectReason] = useState("");
 
   const fetchClasses = useCallback(async () => {
-    const res = await fetch(`${API_BASE}/teachers/attendance/classes`);
+    const res = await authFetch(`${API_BASE}/teachers/attendance/classes`);
     if (res.ok) {
       const data = await res.json();
       setClasses(data.classes || []);
@@ -157,10 +156,10 @@ export default function TeacherPortalPage() {
 
   const fetchStudentsAndSession = useCallback(async () => {
     const [stuRes, sesRes] = await Promise.all([
-      fetch(
+      authFetch(
         `${API_BASE}/teachers/attendance/students?class_id=${selectedClass}`
       ),
-      fetch(
+      authFetch(
         `${API_BASE}/teachers/attendance/session?class_id=${selectedClass}&date=${selectedDate}&session=${selectedSession}`
       ),
     ]);
@@ -187,7 +186,7 @@ export default function TeacherPortalPage() {
   }, [selectedClass, selectedDate, selectedSession]);
 
   const fetchSummary = useCallback(async () => {
-    const res = await fetch(
+    const res = await authFetch(
       `${API_BASE}/teachers/attendance/summary?class_id=${selectedClass}&period=${period}&date=${selectedDate}`
     );
     if (res.ok) {
@@ -196,7 +195,7 @@ export default function TeacherPortalPage() {
   }, [selectedClass, period, selectedDate]);
 
   const fetchAuditLogs = useCallback(async () => {
-    const res = await fetch(`${API_BASE}/teachers/attendance/audit-logs`);
+    const res = await authFetch(`${API_BASE}/teachers/attendance/audit-logs`);
     if (res.ok) {
       const data = await res.json();
       setAuditLogs(data.logs || []);
@@ -205,8 +204,8 @@ export default function TeacherPortalPage() {
 
   const fetchSettingsAndNotifications = useCallback(async () => {
     const [setRes, ntfRes] = await Promise.all([
-      fetch(`${API_BASE}/teachers/attendance/settings`),
-      fetch(`${API_BASE}/teachers/attendance/notifications`),
+      authFetch(`${API_BASE}/teachers/attendance/settings`),
+      authFetch(`${API_BASE}/teachers/attendance/notifications`),
     ]);
     if (setRes.ok) {
       const s = await setRes.json();
@@ -246,7 +245,7 @@ export default function TeacherPortalPage() {
         status: attendanceMap[s.id] || "Present",
       })),
     };
-    const res = await fetch(`${API_BASE}/teachers/attendance/mark`, {
+    const res = await authFetch(`${API_BASE}/teachers/attendance/mark`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -278,7 +277,7 @@ export default function TeacherPortalPage() {
 
   const handleCorrectSubmit = async () => {
     if (!correctStudent || correctReason.trim().length < 3) return;
-    const res = await fetch(`${API_BASE}/teachers/attendance/correct`, {
+    const res = await authFetch(`${API_BASE}/teachers/attendance/correct`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -305,7 +304,7 @@ export default function TeacherPortalPage() {
   };
 
   const handleSaveSettings = async () => {
-    const res = await fetch(`${API_BASE}/teachers/attendance/settings`, {
+    const res = await authFetch(`${API_BASE}/teachers/attendance/settings`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -326,9 +325,10 @@ export default function TeacherPortalPage() {
   };
 
   const handleExport = (format: "csv" | "pdf") => {
-    window.open(
-      `${API_BASE}/teachers/attendance/export/${format}?class_id=${selectedClass}&period=${period}&date=${selectedDate}`,
-      "_blank"
+    void downloadFile(
+      `/teachers/attendance/export/${format}?class_id=${selectedClass}&period=${period}&date=${selectedDate}`,
+      `attendance_${selectedClass}.${format}`,
+      "teacher"
     );
   };
 

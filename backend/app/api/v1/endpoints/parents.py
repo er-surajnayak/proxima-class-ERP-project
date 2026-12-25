@@ -1,21 +1,43 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
-from typing import Optional
+import secrets
+import time
+from typing import Any, Optional
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.db.supabase import get_supabase_client
+from app.services import portal_readmodel
 
 router = APIRouter(prefix="/parents", tags=["parents"])
+
+# Demo parent credentials live in the public repo for the class showcase.
+# They are only honoured while DEMO_AUTH_ENABLED is on, the password is
+# always checked, and issued tokens are HMAC-signed (the previous unsigned
+# base64 token could be forged by anyone).
+DEMO_PARENT_EMAIL = "parent@proximaclass.edu"
+DEMO_PARENT_PASSWORD = "Parent@123"
+
+_EPHEMERAL_SECRET = secrets.token_hex(32)
+
+
+def _auth_secret() -> str:
+    if settings.auth_secret:
+        return settings.auth_secret
+    if settings.supabase_key and not settings.supabase_key.startswith("your-"):
+        return hashlib.sha256(settings.supabase_key.encode()).hexdigest()
+    return _EPHEMERAL_SECRET
 
 
 class ParentLoginRequest(BaseModel):
     email: str = Field(..., min_length=3, description="Parent email address")
-    password: str = Field(..., min_length=1, description="Parent account password")
+    password: str = Field(..., min_length=1, description="Parent password")
     remember_me: bool = False
 
 
@@ -44,7 +66,7 @@ class ParentLoginResponse(BaseModel):
 DEMO_PARENT = ParentProfile(
     id="par_001",
     name="Chandana Srinivas",
-    email="parent@proximaclass.edu",
+    email=DEMO_PARENT_EMAIL,
     phone="+91 98765 43210",
     students=[
         StudentSummary(
@@ -65,20 +87,124 @@ DEMO_PARENT = ParentProfile(
 )
 
 
-def _encode_dev_token(email: str) -> str:
-    payload = json.dumps({"sub": DEMO_PARENT.id, "email": email, "role": "parent"})
-    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("utf-8")
+def issue_parent_token(email: str, remember_me: bool = False) -> str:
+    ttl = 60 * 60 * 24 * 7 if remember_me else 60 * 60 * 8
+    payload = {
+        "sub": DEMO_PARENT.id,
+        "email": email,
+        "role": "parent",
+        "exp": int(time.time()) + ttl,
+    }
+    body = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode()
+    ).decode().rstrip("=")
+    signature = hmac.new(
+        _auth_secret().encode(), body.encode(), hashlib.sha256
+    ).hexdigest()
+    return f"{body}.{signature}"
 
 
-def _decode_dev_token(token: str) -> dict[str, str] | None:
+# Backwards-compatible alias (auth.py imported this name).
+_encode_dev_token = issue_parent_token
+
+
+def _verify_parent_token(token: str) -> dict[str, Any] | None:
+    body, _, signature = token.partition(".")
+    if not body or not signature:
+        return None
+    expected = hmac.new(
+        _auth_secret().encode(), body.encode(), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return None
     try:
-        raw = base64.urlsafe_b64decode(token.encode("utf-8")).decode("utf-8")
-        data = json.loads(raw)
-        if isinstance(data, dict) and data.get("role") == "parent":
-            return data
+        padded = body + "=" * (-len(body) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
     except Exception:
         return None
+    if not isinstance(data, dict) or data.get("role") != "parent":
+        return None
+    if int(data.get("exp", 0)) < int(time.time()):
+        return None
+    return data
+
+
+def _linked_students_from_supabase(parent_user_id: str) -> list[StudentSummary]:
+    """Real parent->ward linkage (parent_students table), if present."""
+    try:
+        rows = (
+            get_supabase_client()
+            .table("parent_students")
+            .select("student_id, student_name, grade, section, roll_number")
+            .eq("parent_id", parent_user_id)
+            .execute()
+        )
+        return [
+            StudentSummary(
+                id=str(row.get("student_id", "")),
+                name=str(row.get("student_name", "")),
+                grade=str(row.get("grade", "")),
+                section=str(row.get("section", "")),
+                roll_number=str(row.get("roll_number", "")),
+            )
+            for row in (rows.data or [])
+            if row.get("student_id")
+        ]
+    except Exception:
+        return []
+
+
+def resolve_parent_token(token: str) -> ParentProfile | None:
+    """Resolve a bearer token to a parent profile, or None."""
+    if settings.supabase_url and settings.supabase_key:
+        try:
+            user_res = get_supabase_client().auth.get_user(token)
+            user = user_res.user if user_res else None
+            if user and user.email:
+                user_meta = user.user_metadata or {}
+                role = str(user_meta.get("role", "parent")).lower()
+                if role != "parent":
+                    return None
+                return ParentProfile(
+                    id=str(user.id),
+                    name=user_meta.get("full_name", "Parent User"),
+                    email=user.email,
+                    phone=user_meta.get("phone", ""),
+                    students=_linked_students_from_supabase(str(user.id)),
+                )
+        except Exception:
+            pass
+
+    if settings.demo_auth_enabled and _verify_parent_token(token):
+        return DEMO_PARENT
     return None
+
+
+def get_current_parent(
+    authorization: Optional[str] = Header(default=None),
+) -> ParentProfile:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid authorization header.",
+        )
+    profile = resolve_parent_token(authorization.split(" ", 1)[1].strip())
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session token.",
+        )
+    return profile
+
+
+def _ward_or_404(parent: ParentProfile, student_id: str) -> StudentSummary:
+    for student in parent.students:
+        if student.id == student_id:
+            return student
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Student is not linked to this parent account.",
+    )
 
 
 @router.get("/")
@@ -89,40 +215,45 @@ async def get_parents_overview() -> dict[str, str]:
 
 @router.post("/login", response_model=ParentLoginResponse)
 async def login_parent(payload: ParentLoginRequest) -> ParentLoginResponse:
-    """Authenticate a parent user via Supabase Auth or development credentials."""
+    """Authenticate a parent via Supabase Auth or the demo account."""
     email = payload.email.strip().lower()
     password = payload.password
 
     if settings.supabase_url and settings.supabase_key:
         try:
-            client = get_supabase_client()
-            auth_res = client.auth.sign_in_with_password(
+            auth_res = get_supabase_client().auth.sign_in_with_password(
                 {"email": email, "password": password}
             )
             if auth_res.session and auth_res.user:
                 user_meta = auth_res.user.user_metadata or {}
+                if str(user_meta.get("role", "parent")).lower() != "parent":
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Account is not authorized for the Parent Portal.",
+                    )
                 profile = ParentProfile(
                     id=str(auth_res.user.id),
                     name=user_meta.get("full_name", "Parent User"),
                     email=auth_res.user.email or email,
                     phone=user_meta.get("phone", ""),
-                    students=DEMO_PARENT.students,
+                    students=_linked_students_from_supabase(str(auth_res.user.id)),
                 )
                 return ParentLoginResponse(
                     access_token=auth_res.session.access_token,
                     parent=profile,
                 )
-        except Exception as exc:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid parent email or password.",
-            ) from exc
+        except HTTPException:
+            raise
+        except Exception:
+            pass  # fall through to demo check below
 
-    if settings.environment == "development" and (
-        email == DEMO_PARENT.email and password == "Parent@123"
+    if (
+        settings.demo_auth_enabled
+        and email == DEMO_PARENT_EMAIL
+        and hmac.compare_digest(password, DEMO_PARENT_PASSWORD)
     ):
         return ParentLoginResponse(
-            access_token=_encode_dev_token(email),
+            access_token=issue_parent_token(email, payload.remember_me),
             parent=DEMO_PARENT,
         )
 
@@ -133,44 +264,44 @@ async def login_parent(payload: ParentLoginRequest) -> ParentLoginResponse:
 
 
 @router.get("/me", response_model=ParentProfile)
-async def get_current_parent(
-    authorization: Optional[str] = Header(default=None),
+async def get_current_parent_profile(
+    parent: ParentProfile = Depends(get_current_parent),
 ) -> ParentProfile:
     """Return the authenticated parent's profile and linked students."""
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or invalid authorization header.",
-        )
-
-    token = authorization.split(" ", 1)[1].strip()
-    if settings.supabase_url and settings.supabase_key:
-        try:
-            client = get_supabase_client()
-            user_res = client.auth.get_user(token)
-            if user_res and user_res.user:
-                user_meta = user_res.user.user_metadata or {}
-                return ParentProfile(
-                    id=str(user_res.user.id),
-                    name=user_meta.get("full_name", "Parent User"),
-                    email=user_res.user.email or "",
-                    phone=user_meta.get("phone", ""),
-                    students=DEMO_PARENT.students,
-                )
-        except Exception:
-            pass
-
-    decoded = _decode_dev_token(token)
-    if decoded:
-        return DEMO_PARENT
-
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid or expired session token.",
-    )
+    return parent
 
 
 @router.post("/logout")
 async def logout_parent() -> dict[str, str]:
-    """Log out the current parent session."""
+    """Log out the current parent session (token is discarded client-side)."""
     return {"status": "logged_out"}
+
+
+# ---------------------------------------------------------------------------
+# Ward read views: PR #10 attendance + PR #15 marks, over teacher data
+# ---------------------------------------------------------------------------
+
+@router.get("/wards/{student_id}/attendance")
+async def get_ward_attendance(
+    student_id: str,
+    parent: ParentProfile = Depends(get_current_parent),
+) -> dict[str, Any]:
+    ward = _ward_or_404(parent, student_id)
+    view = portal_readmodel.attendance_view(
+        student_ids=[ward.id, ward.roll_number],
+        student_name=ward.name,
+    )
+    return {"student": ward.model_dump(), **view}
+
+
+@router.get("/wards/{student_id}/marks")
+async def get_ward_marks(
+    student_id: str,
+    parent: ParentProfile = Depends(get_current_parent),
+) -> dict[str, Any]:
+    ward = _ward_or_404(parent, student_id)
+    view = portal_readmodel.marks_view(
+        student_ids=[ward.id, ward.roll_number],
+        student_name=ward.name,
+    )
+    return {"student": ward.model_dump(), **view}

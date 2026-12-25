@@ -33,9 +33,9 @@ import {
   Send,
 } from "@carbon/icons-react";
 
-const API_BASE = `${(
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
-).replace(/\/$/, "")}/teacher-hub`;
+import { API_BASE as ROOT_API_BASE, authFetch } from "@/lib/api";
+
+const API_BASE = `${ROOT_API_BASE}/teacher-hub`;
 
 const CLASS_GROUPS = [
   "Grade 10-A",
@@ -142,10 +142,10 @@ export default function TeacherHubPage() {
   async function loadAll() {
     try {
       const [annRes, asgRes, subRes, notRes] = await Promise.all([
-        fetch(`${API_BASE}/announcements`),
-        fetch(`${API_BASE}/assignments`),
-        fetch(`${API_BASE}/submissions`),
-        fetch(`${API_BASE}/notifications`),
+        authFetch(`${API_BASE}/announcements`),
+        authFetch(`${API_BASE}/assignments`),
+        authFetch(`${API_BASE}/submissions`),
+        authFetch(`${API_BASE}/notifications`),
       ]);
       if (annRes.ok) setAnnouncements(await annRes.json());
       if (asgRes.ok) setAssignments(await asgRes.json());
@@ -180,7 +180,7 @@ export default function TeacherHubPage() {
       });
       return;
     }
-    const res = await fetch(`${API_BASE}/announcements`, {
+    const res = await authFetch(`${API_BASE}/announcements`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -204,7 +204,7 @@ export default function TeacherHubPage() {
   }
 
   async function handlePublishDraft(id: string) {
-    const res = await fetch(`${API_BASE}/announcements/${id}/publish`, {
+    const res = await authFetch(`${API_BASE}/announcements/${id}/publish`, {
       method: "POST",
     });
     if (res.ok) {
@@ -230,7 +230,7 @@ export default function TeacherHubPage() {
       });
       return;
     }
-    const res = await fetch(`${API_BASE}/assignments`, {
+    const res = await authFetch(`${API_BASE}/assignments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -262,7 +262,7 @@ export default function TeacherHubPage() {
 
   async function handleSaveReview() {
     if (!selectedSub) return;
-    const res = await fetch(`${API_BASE}/submissions/${selectedSub.id}`, {
+    const res = await authFetch(`${API_BASE}/submissions/${selectedSub.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -285,7 +285,7 @@ export default function TeacherHubPage() {
   }
 
   async function handleMarkRead(id: string) {
-    const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
+    const res = await authFetch(`${API_BASE}/notifications/${id}/read`, {
       method: "PATCH",
     });
     if (res.ok) {
